@@ -409,7 +409,7 @@ local function place_turrets(data_collector_pos, type)
 
                 -- Add ammo to the turret
                 local ammo = get_corresponding_ammo(turret_type)
-                if ammo and ammo ~= "N_A" then
+                if ammo and ammo ~= "N_A" and prototypes.item[ammo] then
                     local count = prototypes.item[ammo].stack_size
                     if turret_type == "artillery-turret" then
                         count = 20

@@ -85,7 +85,7 @@ local function fill_turrets(data_collector)
         for _, turret in pairs(data_collector.surface.find_entities_filtered { area = area, type = base_gen.get_enemy_variant(turret_type), force = "enemy" }) do
             if turret.valid then
                 local ammo = base_gen.get_corresponding_ammo(turret_type)
-                if ammo and ammo ~= "N_A" then
+                if ammo and ammo ~= "N_A" and prototypes.item[ammo] then
                     turret.insert({ name = ammo, count = prototypes.item[ammo].stack_size, quality = base_gen.select_random_quality() })
                 end
 

@@ -19,6 +19,14 @@ remote.add_interface("castra-prime", {
     end
 })
 
+-- Mods or startup settings may have removed items the cached enemy data still names (e.g. the K2 rifle magazines
+-- after turning off K2's realistic weapons), so rebuild it.
+script.on_configuration_changed(function()
+    if storage.castra and storage.castra.enemy then
+        item_cache.update_castra_enemy_data()
+    end
+end)
+
 -- **Research Speed Explanation, by Claude**
 -- TODO verify
 -- Calculates the enemy research speed in research units per minute.
