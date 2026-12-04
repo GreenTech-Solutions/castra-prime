@@ -927,8 +927,47 @@ local function jammer_updates(event)
     end
 end
 
+-- 0.9.5 removed every entity of type "turret" on Castra, whatever its force. That took the hidden turrets of
+-- Krastorio 2's planetary teleporter and tesla coil too, and a teleporter without its turret crashes the game when a
+-- player teleports to it. The 0.9.6 migration asks for this; it runs on a tick, because Krastorio 2 does not get the
+-- built and destroyed events raised during a migration. Rebuilding such a building makes Krastorio 2 create its parts.
+local k2_parts = {
+    ["kr-planetary-teleporter"] = "kr-planetary-teleporter-turret",
+    ["kr-tesla-coil"] = "kr-tesla-coil-turret",
+}
+
+local function rebuild_k2_buildings()
+    storage.castra.rebuild_k2_buildings = nil
+    local surface = game.surfaces["castra"]
+    if not surface then return end
+    for name, part in pairs(k2_parts) do
+        if prototypes.entity[name] and prototypes.entity[part] then
+            for _, entity in pairs(surface.find_entities_filtered({ name = name })) do
+                local position = entity.position
+                local area = { { position.x - 3, position.y - 3 }, { position.x + 3, position.y + 3 } }
+                if entity.valid and surface.count_entities_filtered({ name = part, area = area }) == 0 then
+                    local spec = {
+                        name = name,
+                        position = position,
+                        direction = entity.direction,
+                        quality = entity.quality,
+                        force = entity.force,
+                        create_build_effect_smoke = false,
+                        raise_built = true,
+                    }
+                    entity.destroy({ raise_destroy = true })
+                    surface.create_entity(spec)
+                end
+            end
+        end
+    end
+end
+
 -- on_tick for updating the combat roboport storage
 script.on_event(defines.events.on_tick, function(event)
+    if storage.castra and storage.castra.rebuild_k2_buildings then
+        rebuild_k2_buildings()
+    end
     update_castra_research_progress(event)
     on_tick_update_data_collectors(event)
     update_combat_roboports(event)
