@@ -10,6 +10,14 @@ Note: re-wrote and moved discussion of specific features
 
 ---
 
+## Mod Status Update - PRs for Compatibility/Cosmetics No Longer Reviewed/Merged
+
+I am changing the "status" of this mod. I didn't originally create this - it's not my passion project and the whole design of the mod is inherently prone to conflicts. Therefore, I will no longer be reviewing or merging PRs for compatibility issues with other overhaul mods such as K2SO. Because of Castra's "tech copy" theme it is *inherently* prone to conflicts with overhaul mods. I will also not be reviewing or merging PRs for cosmetic issues or any type of minor "x should drop y item not z".
+
+I will try to address any game-breaking bugs that are associated with the mod itself.
+
+If anyone is interested in taking over maintenance of the mod, please reach out and we can discuss that. You are welcome to create forks of the mod, code available on Github (here), in accordance with the mod's original license, the GPL 3.0.
+
 ## What is Castra (Originally)?
 
 Castra is a mod planet for Factorio (Space Age) by **Bartz24**. Its defining mechanic is a "tech copying" enemy faction that researches technologies independently of the player — and does so aggressively. Castra is the sole source of **nickel batteries**, which are required for promethium science pack production, making it a necessary destination for late-game progression.
