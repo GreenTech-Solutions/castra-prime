@@ -10,13 +10,9 @@ Note: re-wrote and moved discussion of specific features
 
 ---
 
-## Mod Status Update - PRs for Compatibility/Cosmetics No Longer Reviewed/Merged
+## Mod Status Update - New Maintainer
 
-I am changing the "status" of this mod. I didn't originally create this - it's not my passion project and the whole design of the mod is inherently prone to conflicts. Therefore, I will no longer be reviewing or merging PRs for compatibility issues with other overhaul mods such as K2SO. Because of Castra's "tech copy" theme it is *inherently* prone to conflicts with overhaul mods. I will also not be reviewing or merging PRs for cosmetic issues or any type of minor "x should drop y item not z".
-
-I will try to address any game-breaking bugs that are associated with the mod itself.
-
-If anyone is interested in taking over maintenance of the mod, please reach out and we can discuss that. You are welcome to create forks of the mod, code available on Github (here), in accordance with the mod's original license, the GPL 3.0.
+Deadpoolweid/GreenTech-Solutions will be taking over as the manager of this mod. Please see full announcement on the [Factorio Mod Portal](https://mods.factorio.com/mod/castra-prime/discussion/6b1c7373932fd5b33eddb6ec) if you are interested. If you submitted a PR on this repo, direct those to GreenTech-Solutions' fork.
 
 ## What is Castra (Originally)?
 
