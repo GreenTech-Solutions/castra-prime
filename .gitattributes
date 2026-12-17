@@ -1,5 +1,7 @@
 features.md export-ignore
 testing_todo.txt export-ignore
-build.sh export-ignore
+docs export-ignore
 .gitattributes export-ignore
 .gitignore export-ignore
+.github export-ignore
+.emmyrc.json export-ignore
