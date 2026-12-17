@@ -2,16 +2,14 @@
 Version: 0.9.5
 Date: 2026-11-19
   Bugfixes:
-    - UNTESTED: This is a PR from GreenTech-Solutions that aims to fix enemy tank groups 
-    spawning Nauvis biters. I have not been able to reproduce the problem but given the severity,
-    I want to get the fix out. Please be careful and revert to 0.9.4 if this breaks something.
-    
+    - UNTESTED: This is a PR from GreenTech-Solutions that aims to fix enemy tank groups
+      spawning Nauvis biters. I have not been able to reproduce the problem but given the severity,
+      I want to get the fix out. Please be careful and revert to 0.9.4 if this breaks something.
 ---------------------------------------------------------------------------------------------------
 Version: 0.9.4
 Date: 2026-10-12
   Bugfixes:
     - Fix undefined function
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.9.3
 Date: 2026-10-12
@@ -19,27 +17,23 @@ Date: 2026-10-12
     - Fix quality on Forge for new API, back to +10%
     - Unlock sulfur capsule recipes, thanks GreenTech-Solutions
     - Recipe category check compatibility with Coralmium Agriculture, thanks zombifier
-  Compatibility
+  Compatibility:
     - Updated to use fuel categories (modding API change)
-
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.9.2
 Date: 2026-09-08
   Localization:
     - Added additional German localization, by Schlumpf8
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.9.1
 Date: 2026-09-05
   Bugfixes:
     - Fix for loading crash conflict with Vesta mod
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.9.0
 Date: 2026-09-03
-  Migration to 2.1, thanks to LeifOlsson
-  
+  Info:
+    - Migration to 2.1, thanks to LeifOlsson
 ---------------------------------------------------------------------------------------------------
 Version: 0.8.3
 Date: 2026-06-28
@@ -53,15 +47,11 @@ Date: 2026-06-28
       which ammo items count toward enemy turret tiers. Intended for mods that replace vanilla
       ammo entirely, where enemy turrets would otherwise never find ammo to load. Thanks to
       timzyxel for the contribution (PR #3).
-
-
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.8.2
 Date: 2026-06-12
   Bugfixes:
     - Fixed crash in combat roboport robot spawning that could occur during heavy combat.
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.8.1
 Date: 2026-05-20
@@ -69,34 +59,28 @@ Date: 2026-05-20
     - Fixed mod compatibility crash: enemy entity prototypes no longer inherit next_upgrade from
       their vanilla counterparts, which could cause a collision mask mismatch error when another
       mod added an upgrade target with a different footprint.
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.8.0
 Date: 2026-05-19
-
-  Introducing the SIMULAC! The enemy faction now has a name. Will we learn more about these mysterious
-  entities in the future?
-
-  Numerous bug fixes; see long_log in docs folder for details.
-
+  Info:
+    - Introducing the SIMULAC! The enemy faction now has a name. Will we learn more about these mysterious
+      entities in the future?
+    - Numerous bug fixes; see long_log in docs folder for details.
   Bugfixes:
     - Enemy structures should now be targetable, including by personal laser defenses
     - Restored the original "glow" of the Forge; added setting to disable it if undesired
-    - Fixed lag spike/potential crash from data collectors not being properly removed 
+    - Fixed lag spike/potential crash from data collectors not being properly removed
       from tracking after being destroyed
-
   Balance changes:
     - "Buffed Forge": If this setting is enabled, Forge no longer has 10% quality boost.
       Buffed Forge can now also craft vehicles (tanks, spidertrons).
     - Player-created Jammed Data Collectors can now be mined (picked up).
     - Added setting to extend battlefield data packet spoilage time from 1 minute to 5 minutes.
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2026-05-13
-
-  LOTS of miscellaneous bug fixes; see long_log in docs if you're really curious. 
-
+  Info:
+    - LOTS of miscellaneous bug fixes; see long_log in docs if you're really curious.
   Balance changes:
     - Removed quality-module-2 as a prerequisite for the Forge technology.
     - Added option to prevent enemy rocket turrets from loading nuclear ammo (atomic/hydrogen
@@ -109,7 +93,6 @@ Date: 2026-05-13
       allowing nuclear weapons to be researched without visiting Castra.
     - Fixed an issue with starting area generation. New maps should have a starter patch
       of each resource.
-
   Ease of use:
     - Data collectors now spawn items and tanks in peaceful mode. The planet is intended to be
       a combat challenge regardless of map settings.
@@ -118,30 +101,29 @@ Date: 2026-05-13
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.2
 Date: 2026-05-12
-  First version I feel good enough to post on Discord - still alpha/WIP though!
-
-  Mod architecture: split out mod graphical assets into castra-prime-assets
-
+  Info:
+    - First version I feel good enough to post on Discord - still alpha/WIP though!
+    - Mod architecture: split out mod graphical assets into castra-prime-assets
   Features:
-   - Added enemy research rate slider (multiplier value)
-   - Added option to suppress enemy research messages
-   - Added option to reduce toughness of enemy bases 50%
-   - Added option to prevent enemy bases from spawning land mines (untested)
-   - Added option to buff the "Mk3" equipment upgrades on Castra
+    - Added enemy research rate slider (multiplier value)
+    - Added option to suppress enemy research messages
+    - Added option to reduce toughness of enemy bases 50%
+    - Added option to prevent enemy bases from spawning land mines (untested)
+    - Added option to buff the "Mk3" equipment upgrades on Castra
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-05-10
-  First actual changes.
+  Info:
+    - First actual changes.
   Features:
     - Added configurable setting for whether Battlefield Sci added to Promethium science
     - Added setting to buff the Forge (partly for test purposes)
     - Added setting to prevent enemy artillery from spawning
-
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-05-10
-  Starting a clean version, bringing in 0.5.4 changes. Added Readme, updated info.
-
+  Info:
+    - Starting a clean version, bringing in 0.5.4 changes. Added Readme, updated info.
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.4
 Date: 2025-03-18
@@ -161,7 +143,7 @@ Date: 2025-03-11
 Version: 0.5.0
 Date: 2025-03-11
   Changes:
-    - Added jammer radar and jammed data collector   
+    - Added jammer radar and jammed data collector
     - Drops are no longer marked for deconstruction to encourage use of belts and jammed data collectors
 ---------------------------------------------------------------------------------------------------
 Version: 0.4.16
@@ -170,7 +152,7 @@ Date: 2025-03-01
     - Reduce enemy tank electric resistance to 60%
     - Significantly reduce chance of higher quality items from data collectors
   Changes:
-    - Limited items dropped by data collectors to the max quality researched by the player as well    
+    - Limited items dropped by data collectors to the max quality researched by the player as well
 ---------------------------------------------------------------------------------------------------
 Version: 0.4.15
 Date: 2025-02-27
@@ -220,7 +202,7 @@ Date: 2025-02-18
     - Carbon fiber walls can now be placed on water and oceans of varying types
     - Foundation can now be placed on light oil oceans
   Compatibility:
-    - Enemy will now use Maraxis and Cerys ammo types  
+    - Enemy will now use Maraxis and Cerys ammo types
     - Disallow rocket fuel from sulfur recipe on Cerys
 ---------------------------------------------------------------------------------------------------
 Version: 0.4.5
@@ -310,7 +292,7 @@ Date: 2025-02-11
     - Fix castra monitoring checking for radars on the player's current surface
     - Fix enemy trigger researches not being finished before switching
     - Fix enemy getting stuck on infinite techs
-    - Fix enemy research notifications always showing lowest level tech    
+    - Fix enemy research notifications always showing lowest level tech
   Changes:
     - Add military-grade transport belts
     - Add carbon fiber walls
@@ -367,7 +349,7 @@ Date: 2025-02-05
   Breaking changes:
     - Fixed forge hitboxes and pipe connections to be centered. This will break existing builds with the forge!
   Bugfixes:
-    - Fix error when upgrading base without power    
+    - Fix error when upgrading base without power
   Changes:
     - Reduce chance for spawning item by data collector to 10% when there is very little pollution
     - Data collectors increase evolution slightly when they spawn items
@@ -406,7 +388,7 @@ Version: 0.1.8
     - Add sulfur input to reverse cracking recipe
   Bugfixes:
     - Fix Combat roboport not being minable
-    - Fix Biolab not accepting Battlefield science packs    
+    - Fix Biolab not accepting Battlefield science packs
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.7
 Date: 2025-01-29
@@ -440,11 +422,11 @@ Version: 0.1.3
 Date: 2025-01-27
   Changes:
     - Castra enemies start with gun turrets and stone walls immediately
-    - Cargo landing pad research mod is now optional    
+    - Cargo landing pad research mod is now optional
   Bugfixes:
     - Fix Alien Biomes error (removed decoratives just get removed for now)
     - Fix error when subgroup does not exist when checking recipes
-    - Fix error when certain vanilla military techs are changed to trigger techs    
+    - Fix error when certain vanilla military techs are changed to trigger techs
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.2
 Date: 2025-01-26
