@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EmmyLuaLs/emmylua-analyzer-rust/refs/heads/main/crates/emmylua_code_analysis/resources/schema.json",
+  "runtime": {
+    "version": "Lua5.2",
+    "requirePattern": ["?.lua", "?/init.lua"]
+  },
+  "strict": {
+    "arrayIndex": false
+  },
+  "workspace": {
+    "ignoreGlobs": ["node_modules/**"]
+  },
+  "diagnostics": {
+    "disable": [
+      "unnecessary-if",
+      "global-in-non-module",
+      "unresolved-require",
+      "assign-type-mismatch",
+      "need-check-nil",
+      "param-type-mismatch",
+      "generic-constraint-mismatch",
+      "missing-fields",
+      "undefined-field",
+      "call-non-callable",
+      "inject-field"
+    ],
+    "globals": [
+      "pipecoverspictures",
+      "item_tints",
+      "water_tile_type_names",
+      "tile_variations_template_with_transitions",
+      "belt_reader_gfx",
+      "make_rotated_animation_variations_from_sheet",
+      "biterattackanimation",
+      "small_biter_scale",
+      "small_biter_tint1",
+      "small_biter_tint2"
+    ]
+  }
+}
