@@ -927,11 +927,10 @@ local function jammer_updates(event)
     end
 end
 
--- 0.9.5 removed every entity of type "turret" on Castra, whatever its force. That took the hidden turrets of
--- Krastorio 2's planetary teleporter and tesla coil too, and razi's castra-expansion-nests.lua migration did the same.
--- A teleporter without its turret crashes the game when a player teleports to it. The 0.9.6 migration asks for this;
--- it runs on a tick, because Krastorio 2 does not get the built and destroyed events raised during a migration.
--- Rebuilding such a building makes Krastorio 2 create its parts.
+-- Castra 0.9.5 and razi's castra-expansion-nests.lua migration removed Krastorio 2's hidden turrets.
+-- The flag is set on every mod configuration change because razi's migration can run after Castra on an old save.
+-- Rebuilding runs on the first tick, after all mods, including Krastorio 2, finish their on_configuration_changed
+-- handlers. If no buildings are missing their turrets, nothing changes.
 local k2_parts = {
     ["kr-planetary-teleporter"] = { part = "kr-planetary-teleporter-turret", offset_y = 1.15 },
     ["kr-tesla-coil"] = { part = "kr-tesla-coil-turret", offset_y = 0 },
@@ -1157,6 +1156,13 @@ local function rebuild_k2_buildings()
         log("castra-prime: rebuilt " .. rebuilt_count .. " Krastorio 2 buildings on Castra, " .. failed .. " failed")
     end
 end
+
+script.on_configuration_changed(function()
+    if game.surfaces["castra"] then
+        storage.castra = storage.castra or {}
+        storage.castra.rebuild_k2_buildings = true
+    end
+end)
 
 -- on_tick for updating the combat roboport storage
 script.on_event(defines.events.on_tick, function(event)
