@@ -2,7 +2,8 @@
   "name": "castra-prime",
   "version": "0.9.6",
   "title": "Castra Prime",
-  "author": "erronius",
+  "author": "Deadpoolweid",
+  "homepage": "https://github.com/GreenTech-Solutions/castra-prime",
   "factorio_version": "2.1",
   "space_travel_required": true,
   "dependencies": [
@@ -17,5 +18,5 @@
     "? modules-t4",
     "! castra"
   ],
-  "description": "Fork of Castra, originally by Bartz24 and LogicDolphin, to fix balance issues."
+  "description": "Adds Castra, a military planet where the enemy researches technologies and upgrades its bases. Make battlefield science packs and craft military gear in the Forge. A fork of Castra by Bartz24."
 }
