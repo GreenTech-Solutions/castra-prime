@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.9.6
+Date: 2026-12-18
+  Info:
+    - Krastorio 2 teleporters on Castra that lost a hidden part are rebuilt without their names
+  Bugfixes:
+    - Castra Prime no longer removes hidden parts of Krastorio 2 teleporters and tesla coils
+    - Krastorio 2 teleporters on Castra that lost a hidden part are rebuilt and work again
+---------------------------------------------------------------------------------------------------
 Version: 0.9.5
 Date: 2026-11-19
   Bugfixes:
