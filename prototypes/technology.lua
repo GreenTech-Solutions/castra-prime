@@ -1,9 +1,13 @@
-﻿data:extend(
+﻿local castra_icons = util.technology_icon_constant_planet("__castra-prime-assets__/graphics/icons/technology-castra.png")
+castra_icons[1].scale = 0.43
+table.insert(castra_icons, 1, { icon = "__castra-prime__/graphics/icons/planet-shadow.png", icon_size = 256, scale = 0.5 })
+
+data:extend(
   {
     {
       type = "technology",
       name = "planet-discovery-castra",
-      icons = util.technology_icon_constant_planet("__castra-prime-assets__/graphics/icons/technology-castra.png"),
+      icons = castra_icons,
       icon_size = 256,
       essential = true,
       effects =
