@@ -93,7 +93,13 @@ local function get_sorted_ammo_types(category)
         and storage.castra.compatibility
         and storage.castra.compatibility.sorted_ammo_types
 
-    return overrides and overrides[category] or default_sorted_ammo_types[category]
+    -- An override stays in the save after its items are gone, then the default list applies again
+    for _, item in ipairs(overrides and overrides[category] or {}) do
+        if prototypes.item[item] then
+            return overrides[category]
+        end
+    end
+    return default_sorted_ammo_types[category]
 end
 
 local function set_sorted_ammo_types(category, ammo_list)

@@ -1160,6 +1160,12 @@ local function rebuild_k2_buildings()
 end
 
 script.on_configuration_changed(function()
+    -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
+    -- magazines after its realistic weapons are turned off
+    if storage.castra and storage.castra.enemy then
+        item_cache.update_castra_enemy_data()
+    end
+
     if game.surfaces["castra"] then
         storage.castra = storage.castra or {}
         storage.castra.rebuild_k2_buildings = true
