@@ -1,6 +1,18 @@
 local item_cache = require("castra-cache")
 local base_gen = require("base-generator")
 local base_upgrades = require("base-upgrades")
+local migrated_storage = require("migrated_storage")
+
+local function take_original_storage()
+    local old = migrated_storage.take({ "castra" })
+    if type(old) == "table" then
+        migrated_storage.adopt(old)
+    end
+end
+
+script.on_init(function()
+    take_original_storage()
+end)
 
 remote.add_interface("castra-prime", {
     set_enemy_ammo_types = function(category, ammo_list)
@@ -1226,6 +1238,8 @@ local function rebuild_k2_buildings()
 end
 
 script.on_configuration_changed(function()
+    take_original_storage()
+
     -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
     -- magazines after its realistic weapons are turned off
     if storage.castra and storage.castra.enemy then
