@@ -372,20 +372,21 @@ local function unlock_research_up_to(technology_name)
     end
 end
 
--- Trigger techs (research_trigger field) are unlocked by in-game actions (craft-item,
--- mine-entity, etc.) and cannot be queued via add_research(). We track the pending trigger
--- tech here and simulate its progress manually using saved_progress scaled to 10 units,
--- advancing it each tick the same way normal research is advanced.
-local trigger_research = nil
-
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
+        storage.castra = storage.castra or {}
         if not item_cache.castra_exists() then
             return
         end
 
         local enemy_force = game.forces["enemy"]
+        if storage.castra.trigger_research then
+            local pending_tech = enemy_force.technologies[storage.castra.trigger_research]
+            if not pending_tech or pending_tech.prototype.hidden then
+                storage.castra.trigger_research = nil
+            end
+        end
         enemy_force.enable_research()
         local research_speed = get_castra_research_speed()
         -- Update Research progress based on the current research units count
@@ -482,8 +483,8 @@ local function update_castra_research_progress(event)
             end
 
             local nextResearch = nil
-            if trigger_research then
-                nextResearch = trigger_research
+            if storage.castra.trigger_research then
+                nextResearch = enemy_force.technologies[storage.castra.trigger_research]
             else
                 -- Pick a random strategy
                 -- 0-5 = lowest cost
@@ -510,12 +511,12 @@ local function update_castra_research_progress(event)
             end
 
             if nextResearch.prototype.research_trigger then
-                trigger_research = nextResearch
+                storage.castra.trigger_research = nextResearch.name
             end
 
             -- If it's a trigger research, it can't be queued, so update it's status now
             -- Skip if already completed a tech this tick
-            if trigger_research and not completed_tech then
+            if storage.castra.trigger_research and not completed_tech then
                 local progress = nextResearch.saved_progress * 10 + research_speed
                 if progress >= 10 then
                     if not settings.global["castra-prime-suppress-research-msg"].value then
@@ -524,7 +525,7 @@ local function update_castra_research_progress(event)
                     end
                     nextResearch.researched = true
                     item_cache.update_castra_enemy_data()
-                    trigger_research = nil
+                    storage.castra.trigger_research = nil
                 else
                     nextResearch.saved_progress = progress / 10
                 end
@@ -1305,9 +1306,11 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
                 ",level=" ..
                 enemy_force.current_research.level ..
                 "] " .. current_research_progress .. "% at " .. research_speed .. "/m")
-        elseif trigger_research then
+        elseif storage.castra and storage.castra.trigger_research
+            and enemy_force.technologies[storage.castra.trigger_research] then
+            local trigger_technology = enemy_force.technologies[storage.castra.trigger_research]
             player.print("Currently researching: [technology=" ..
-                trigger_research.name .. ",level=" .. trigger_research.level .. "]")
+                trigger_technology.name .. ",level=" .. trigger_technology.level .. "]")
         else
             player.print("Curre researching nothing, or a trigger technology.")
         end

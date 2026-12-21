@@ -109,6 +109,7 @@ if military_science_recipe and military_science_recipe.categories
     and containsValue(military_science_recipe.categories, "castra-forge")
     and containsValue(military_science_recipe.categories, "crafting")
     and not containsValue(military_science_recipe.categories, "advanced-crafting") then
+    military_science_recipe.categories = table.deepcopy(military_science_recipe.categories)
     table.insert(military_science_recipe.categories, "advanced-crafting")
 end
 
