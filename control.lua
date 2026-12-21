@@ -721,6 +721,11 @@ script.on_event(defines.events.on_trigger_created_entity, function(event)
     built_event(event)
 end)
 
+---@param entity LuaEntity
+local function collector_position_key(entity)
+    return string.format("%.1f,%.1f", entity.position.x, entity.position.y)
+end
+
 local function destroyed_event(event)
     if not event.entity or not event.entity.valid then
         return
@@ -736,6 +741,28 @@ local function destroyed_event(event)
     end
     if event.entity.surface.name == "castra" then
         if event.entity.name == "data-collector" and event.entity.force.name == "enemy" then
+            storage.castra = storage.castra or {}
+            storage.castra.capture_failures = storage.castra.capture_failures or {}
+            storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+            storage.castra.capture_failures[event.entity.unit_number] = nil
+
+            local collector_position = collector_position_key(event.entity)
+            local other_enemy_collector = false
+            for _, collector in pairs(event.entity.surface.find_entities_filtered {
+                name = "data-collector",
+                force = "enemy",
+                position = event.entity.position,
+                radius = 0.5
+            }) do
+                if collector ~= event.entity and collector_position_key(collector) == collector_position then
+                    other_enemy_collector = true
+                    break
+                end
+            end
+            if not other_enemy_collector then
+                storage.castra.player_collector_positions[collector_position] = nil
+            end
+
             storage.castra.dataCollectors = storage.castra.dataCollectors or {}
             for i = #storage.castra.dataCollectors, 1, -1 do
                 if storage.castra.dataCollectors[i] == event.entity then
@@ -803,6 +830,12 @@ local function destroyed_event(event)
 end
 
 script.on_event(defines.events.on_entity_died, function(event)
+    if event.entity and event.entity.valid and event.entity.surface.name == "castra"
+        and event.entity.name == "player-jammed-data-collector" and event.entity.force.name == "player" then
+        storage.castra = storage.castra or {}
+        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+        storage.castra.player_collector_positions[collector_position_key(event.entity)] = true
+    end
     destroyed_event(event)
 end)
 script.on_event(defines.events.on_player_mined_entity, function(event)
@@ -894,6 +927,8 @@ local function jammer_updates(event)
         storage.castra = storage.castra or {}
         storage.castra.dataCollectors = storage.castra.dataCollectors or {}
         storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
+        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+        storage.castra.capture_failures = storage.castra.capture_failures or {}
 
         -- Convert 1 data collector to jammed-data-collector
         if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
@@ -905,8 +940,28 @@ local function jammer_updates(event)
                         if jammer.valid and jammer.energy > 0 then
                             local position = dataCollector.position
                             local surface = dataCollector.surface
-                            surface.create_entity { name = "jammed-data-collector", position = position, force = "player", raise_built = true, quality = dataCollector.quality }
-                            dataCollector.destroy()
+                            local position_key = collector_position_key(dataCollector)
+                            local collector_name = storage.castra.player_collector_positions[position_key]
+                                and "player-jammed-data-collector" or "jammed-data-collector"
+                            local captured_collector = surface.create_entity {
+                                name = collector_name,
+                                position = position,
+                                force = "player",
+                                raise_built = true,
+                                quality = dataCollector.quality
+                            }
+                            if captured_collector and captured_collector.valid then
+                                storage.castra.player_collector_positions[position_key] = nil
+                                storage.castra.capture_failures[dataCollector.unit_number] = nil
+                                dataCollector.destroy()
+                            elseif not storage.castra.capture_failures[dataCollector.unit_number] then
+                                storage.castra.capture_failures[dataCollector.unit_number] = true
+                                log(string.format(
+                                    "castra-prime: could not capture the data collector at %.1f, %.1f",
+                                    position.x,
+                                    position.y
+                                ))
+                            end
                             break
                         end
                     end

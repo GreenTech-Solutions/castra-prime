@@ -615,8 +615,7 @@ data:extend({
     }
 })
 
--- Player-placed variant: identical to jammed-data-collector but minable and deconstructable.
--- The jammer-conversion script still creates jammed-data-collector (non-minable).
+-- The jammer creates this minable variant when the collector at this position was placed by the player.
 local player_jammed_dc = table.deepcopy(data.raw["assembling-machine"]["jammed-data-collector"])
 player_jammed_dc.name = "player-jammed-data-collector"
 player_jammed_dc.flags = { "placeable-neutral", "placeable-player", "player-creation", "not-repairable" }
