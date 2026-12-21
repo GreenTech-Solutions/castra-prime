@@ -424,7 +424,9 @@ local function update_castra_research_progress(event)
             -- Find any researches that have not been fully researched and have all prerequisites
             local valid = {}
             for _, research in pairs(enemy_force.technologies) do
-                if (not research.researched or research.level < research.prototype.max_level) and research.enabled then
+                -- Other mods undo or drive their hidden technologies by script, so the enemy would research them forever
+                if (not research.researched or research.level < research.prototype.max_level) and research.enabled
+                    and not research.prototype.hidden then
                     local allPrereqs = true
                     for _, prereq in pairs(research.prerequisites) do
                         if not prereq.researched then
