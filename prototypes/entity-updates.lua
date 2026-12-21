@@ -13,22 +13,15 @@ end
 
 local function set_data_emission_per_min(entity, amount)
     entity.energy_source = entity.energy_source or {}
-    if entity.energy_source.emissions_per_minute then
-        table.insert(entity.energy_source.emissions_per_minute, { data = amount })
-    else
-        entity.energy_source.emissions_per_minute = { data = amount }
-    end
+    entity.energy_source.emissions_per_minute = entity.energy_source.emissions_per_minute or {}
+    entity.energy_source.emissions_per_minute.data = amount
     
     update_description(entity, tostring(amount))
 end
 
 local function set_data_emission_per_sec(entity, amount)
     entity.emissions_per_second = entity.emissions_per_second or {}
-    if entity.emissions_per_second.data then
-        table.insert(entity.emissions_per_second, { data = amount })
-    else
-        entity.emissions_per_second = { data = amount }
-    end
+    entity.emissions_per_second.data = amount
 
     update_description(entity, tostring(amount * 60))
 end

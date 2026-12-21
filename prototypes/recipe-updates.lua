@@ -1,4 +1,4 @@
-function containsValue(array, value)
+local function containsValue(array, value)
     if not value then
         return false
     end
@@ -11,60 +11,54 @@ function containsValue(array, value)
     return false
 end
 
-function create_category_if_not_exists(name)
-    if not data.raw["recipe-category"][name] then
-        data:extend({
-            {
-                type = "recipe-category",
-                name = name
-            }
-        })
+local recipes_by_result = {}
+for _, recipe in pairs(data.raw["recipe"]) do
+    if recipe.results then
+        local indexed_results = {}
+        for _, result in pairs(recipe.results) do
+            if result.name and not indexed_results[result.name] then
+                indexed_results[result.name] = true
+                recipes_by_result[result.name] = recipes_by_result[result.name] or {}
+                table.insert(recipes_by_result[result.name], recipe)
+            end
+        end
     end
 end
 
-function change_to_category(item)
-    for _, recipe in pairs(data.raw["recipe"]) do
-        if recipe.results then
-            -- Ignore hidden, recycling, or explicitly opted-out recipes
-            if recipe.hidden or (recipe.categories and containsValue(recipe.categories, "recycling")) or recipe.castra_prime_ignore then
-                goto continueRecipe
+-- Other mods add recipe categories and check the original categories, so add ours without replacing theirs.
+-- castra_prime_ignore opts a recipe out of the Forge. Mods that create a recipe or replace its categories
+-- after Castra Prime must add castra-forge themselves.
+local function add_to_forge(item)
+    for _, recipe in ipairs(recipes_by_result[item.name] or {}) do
+        -- Ignore hidden, recycling, or explicitly opted-out recipes
+        if not recipe.hidden and not (recipe.categories and containsValue(recipe.categories, "recycling")) and not recipe.castra_prime_ignore then
+            if not recipe.categories then
+                recipe.categories = {"crafting", "castra-forge"}
+            elseif not containsValue(recipe.categories, "castra-forge") then
+                recipe.categories = table.deepcopy(recipe.categories)
+                table.insert(recipe.categories, "castra-forge")
             end
-            for _, result in pairs(recipe.results) do
-                if result.name == item.name then
-                    if not recipe.categories then
-                        recipe.categories = {"castra-crafting"}
-                        break
-                    elseif string.sub(recipe.categories[1], 1, 7) ~= "castra-" then
-                        create_category_if_not_exists("castra-" .. recipe.categories[1])
-                        recipe.categories[1] = "castra-" .. recipe.categories[1]
-                        break
-                    else
-                        break
-                    end
-                end
-            end
-            ::continueRecipe::
         end
-    end    
+    end
 end
 
 for _, item in pairs(data.raw["capsule"]) do
     -- Only include capsule actions with type "throw"
     if item.capsule_action and item.capsule_action.type == "throw" then
-        change_to_category(item)
+        add_to_forge(item)
     end
 end
 
 for _, item in pairs(data.raw["ammo"]) do
-    change_to_category(item)
+    add_to_forge(item)
 end
 
 for _, item in pairs(data.raw["gun"]) do
-    change_to_category(item)
+    add_to_forge(item)
 end
 
 for _, item in pairs(data.raw["armor"]) do
-    change_to_category(item)
+    add_to_forge(item)
 end
 
 local function get_prototype(base_type, name)
@@ -81,14 +75,14 @@ for _, item in pairs(data.raw["item"]) do
     if item.place_result then
         local entity = get_prototype("entity", item.place_result)
         if entity and entity.type and (entity.type == "wall" or string.find(entity.type, "turret") or entity.type == "gate") then
-            change_to_category(item)
+            add_to_forge(item)
             goto continueItem
         end
     end
 
     -- Add any equipment to forge
     if item.place_as_equipment_result then
-        change_to_category(item)
+        add_to_forge(item)
     end
 
     ::continueItem::
@@ -100,46 +94,23 @@ if settings.startup["castra-prime-buffed-forge"].value then
             if item.place_result then
                 local entity = get_prototype("entity", item.place_result)
                 if entity and (entity.type == "car" or entity.type == "spider-vehicle") then
-                    change_to_category(item)
+                    add_to_forge(item)
                 end
             end
         end
     end
 end
 
-change_to_category(data.raw["item"]["military-science-pack"])
+add_to_forge(data.raw["item"]["military-science-pack"])
 
--- Update the character's crafting categories
-if data.raw.character.character.crafting_categories then
-    local original = table.deepcopy(data.raw.character.character.crafting_categories)
-    for _, category in pairs(original) do
-        -- If "castra-<name>" exists, add it to the categories
-        if data.raw["recipe-category"]["castra-" .. category] then
-            table.insert(data.raw.character.character.crafting_categories, "castra-" .. category)
-        end
-    end
-end
-if data.raw["god-controller"].default.crafting_categories then
-    local original = table.deepcopy(data.raw["god-controller"].default.crafting_categories)
-    for _, category in pairs(original) do
-        -- If "castra-<name>" exists, add it to the categories
-        if data.raw["recipe-category"]["castra-" .. category] then
-            table.insert(data.raw["god-controller"].default.crafting_categories, "castra-" .. category)
-        end
-    end
-end
-
--- Loop through assembling-machine entities and add the military crafting categories
-for _, entity in pairs(data.raw["assembling-machine"]) do
-    if entity.crafting_categories then
-        local original = table.deepcopy(entity.crafting_categories)
-        for _, category in pairs(original) do
-            -- If "castra-<name>" exists, add it to the categories
-            if data.raw["recipe-category"]["castra-" .. category] then
-                table.insert(entity.crafting_categories, "castra-" .. category)
-            end
-        end
-    end
+-- AAI Industry removes "crafting" from science packs and restores assemblers only when no category is left, so the recipe needs a second category that assemblers have.
+local military_science_recipe = data.raw["recipe"]["military-science-pack"]
+if military_science_recipe and military_science_recipe.categories
+    and containsValue(military_science_recipe.categories, "castra-forge")
+    and containsValue(military_science_recipe.categories, "crafting")
+    and not containsValue(military_science_recipe.categories, "advanced-crafting") then
+    military_science_recipe.categories = table.deepcopy(military_science_recipe.categories)
+    table.insert(military_science_recipe.categories, "advanced-crafting")
 end
 
 -- Add any missing "castra-<name>" categories to the forge's crafting categories

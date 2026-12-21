@@ -1,6 +1,18 @@
 local item_cache = require("castra-cache")
 local base_gen = require("base-generator")
 local base_upgrades = require("base-upgrades")
+local migrated_storage = require("migrated_storage")
+
+local function take_original_storage()
+    local old = migrated_storage.take({ "castra" })
+    if type(old) == "table" then
+        migrated_storage.adopt(old)
+    end
+end
+
+script.on_init(function()
+    take_original_storage()
+end)
 
 remote.add_interface("castra-prime", {
     set_enemy_ammo_types = function(category, ammo_list)
@@ -360,20 +372,21 @@ local function unlock_research_up_to(technology_name)
     end
 end
 
--- Trigger techs (research_trigger field) are unlocked by in-game actions (craft-item,
--- mine-entity, etc.) and cannot be queued via add_research(). We track the pending trigger
--- tech here and simulate its progress manually using saved_progress scaled to 10 units,
--- advancing it each tick the same way normal research is advanced.
-local trigger_research = nil
-
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
+        storage.castra = storage.castra or {}
         if not item_cache.castra_exists() then
             return
         end
 
         local enemy_force = game.forces["enemy"]
+        if storage.castra.trigger_research then
+            local pending_tech = enemy_force.technologies[storage.castra.trigger_research]
+            if not pending_tech or pending_tech.prototype.hidden then
+                storage.castra.trigger_research = nil
+            end
+        end
         enemy_force.enable_research()
         local research_speed = get_castra_research_speed()
         -- Update Research progress based on the current research units count
@@ -424,7 +437,9 @@ local function update_castra_research_progress(event)
             -- Find any researches that have not been fully researched and have all prerequisites
             local valid = {}
             for _, research in pairs(enemy_force.technologies) do
-                if (not research.researched or research.level < research.prototype.max_level) and research.enabled then
+                -- Other mods undo or drive their hidden technologies by script, so the enemy would research them forever
+                if (not research.researched or research.level < research.prototype.max_level) and research.enabled
+                    and not research.prototype.hidden then
                     local allPrereqs = true
                     for _, prereq in pairs(research.prerequisites) do
                         if not prereq.researched then
@@ -468,8 +483,8 @@ local function update_castra_research_progress(event)
             end
 
             local nextResearch = nil
-            if trigger_research then
-                nextResearch = trigger_research
+            if storage.castra.trigger_research then
+                nextResearch = enemy_force.technologies[storage.castra.trigger_research]
             else
                 -- Pick a random strategy
                 -- 0-5 = lowest cost
@@ -496,12 +511,12 @@ local function update_castra_research_progress(event)
             end
 
             if nextResearch.prototype.research_trigger then
-                trigger_research = nextResearch
+                storage.castra.trigger_research = nextResearch.name
             end
 
             -- If it's a trigger research, it can't be queued, so update it's status now
             -- Skip if already completed a tech this tick
-            if trigger_research and not completed_tech then
+            if storage.castra.trigger_research and not completed_tech then
                 local progress = nextResearch.saved_progress * 10 + research_speed
                 if progress >= 10 then
                     if not settings.global["castra-prime-suppress-research-msg"].value then
@@ -510,7 +525,7 @@ local function update_castra_research_progress(event)
                     end
                     nextResearch.researched = true
                     item_cache.update_castra_enemy_data()
-                    trigger_research = nil
+                    storage.castra.trigger_research = nil
                 else
                     nextResearch.saved_progress = progress / 10
                 end
@@ -719,6 +734,11 @@ script.on_event(defines.events.on_trigger_created_entity, function(event)
     built_event(event)
 end)
 
+---@param entity LuaEntity
+local function collector_position_key(entity)
+    return string.format("%.1f,%.1f", entity.position.x, entity.position.y)
+end
+
 local function destroyed_event(event)
     if not event.entity or not event.entity.valid then
         return
@@ -734,6 +754,28 @@ local function destroyed_event(event)
     end
     if event.entity.surface.name == "castra" then
         if event.entity.name == "data-collector" and event.entity.force.name == "enemy" then
+            storage.castra = storage.castra or {}
+            storage.castra.capture_failures = storage.castra.capture_failures or {}
+            storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+            storage.castra.capture_failures[event.entity.unit_number] = nil
+
+            local collector_position = collector_position_key(event.entity)
+            local other_enemy_collector = false
+            for _, collector in pairs(event.entity.surface.find_entities_filtered {
+                name = "data-collector",
+                force = "enemy",
+                position = event.entity.position,
+                radius = 0.5
+            }) do
+                if collector ~= event.entity and collector_position_key(collector) == collector_position then
+                    other_enemy_collector = true
+                    break
+                end
+            end
+            if not other_enemy_collector then
+                storage.castra.player_collector_positions[collector_position] = nil
+            end
+
             storage.castra.dataCollectors = storage.castra.dataCollectors or {}
             for i = #storage.castra.dataCollectors, 1, -1 do
                 if storage.castra.dataCollectors[i] == event.entity then
@@ -801,6 +843,12 @@ local function destroyed_event(event)
 end
 
 script.on_event(defines.events.on_entity_died, function(event)
+    if event.entity and event.entity.valid and event.entity.surface.name == "castra"
+        and event.entity.name == "player-jammed-data-collector" and event.entity.force.name == "player" then
+        storage.castra = storage.castra or {}
+        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+        storage.castra.player_collector_positions[collector_position_key(event.entity)] = true
+    end
     destroyed_event(event)
 end)
 script.on_event(defines.events.on_player_mined_entity, function(event)
@@ -892,6 +940,8 @@ local function jammer_updates(event)
         storage.castra = storage.castra or {}
         storage.castra.dataCollectors = storage.castra.dataCollectors or {}
         storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
+        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+        storage.castra.capture_failures = storage.castra.capture_failures or {}
 
         -- Convert 1 data collector to jammed-data-collector
         if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
@@ -903,8 +953,28 @@ local function jammer_updates(event)
                         if jammer.valid and jammer.energy > 0 then
                             local position = dataCollector.position
                             local surface = dataCollector.surface
-                            surface.create_entity { name = "jammed-data-collector", position = position, force = "player", raise_built = true, quality = dataCollector.quality }
-                            dataCollector.destroy()
+                            local position_key = collector_position_key(dataCollector)
+                            local collector_name = storage.castra.player_collector_positions[position_key]
+                                and "player-jammed-data-collector" or "jammed-data-collector"
+                            local captured_collector = surface.create_entity {
+                                name = collector_name,
+                                position = position,
+                                force = "player",
+                                raise_built = true,
+                                quality = dataCollector.quality
+                            }
+                            if captured_collector and captured_collector.valid then
+                                storage.castra.player_collector_positions[position_key] = nil
+                                storage.castra.capture_failures[dataCollector.unit_number] = nil
+                                dataCollector.destroy()
+                            elseif not storage.castra.capture_failures[dataCollector.unit_number] then
+                                storage.castra.capture_failures[dataCollector.unit_number] = true
+                                log(string.format(
+                                    "castra-prime: could not capture the data collector at %.1f, %.1f",
+                                    position.x,
+                                    position.y
+                                ))
+                            end
                             break
                         end
                     end
@@ -927,8 +997,8 @@ local function jammer_updates(event)
     end
 end
 
--- Castra 0.9.5 and razi's castra-expansion-nests.lua migration removed Krastorio 2's hidden turrets.
--- The flag is set on every mod configuration change because razi's migration can run after Castra on an old save.
+-- Castra 0.9.5 and an old razi-protocol migration removed Krastorio 2's hidden turrets.
+-- The check runs on every mod configuration change because the razi-protocol one can still run on an old save.
 -- Rebuilding runs on the first tick, after all mods, including Krastorio 2, finish their on_configuration_changed
 -- handlers. If no buildings are missing their turrets, nothing changes.
 local k2_parts = {
@@ -950,20 +1020,32 @@ end
 
 ---@param surface LuaSurface
 ---@param snap table
+---@return boolean
 local function drop_k2_building(surface, snap)
     if snap.new_entity and snap.new_entity.valid then
         snap.new_entity.destroy { raise_destroy = true }
+        if snap.new_entity.valid then
+            log("castra-prime: could not remove " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
+            return false
+        end
     end
     local entity_prototype = prototypes.entity[snap.name]
     local place_items = entity_prototype and entity_prototype.items_to_place_this
     local item = place_items and place_items[1] and place_items[1].name
-    if item then
-        surface.spill_item_stack {
-            position = snap.position,
-            stack = { name = item, count = 1, quality = snap.quality },
-            force = snap.force,
-        }
+    if not item then
+        log("castra-prime: could not drop item for " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
+        return false
     end
+    local spilled = surface.spill_item_stack {
+        position = snap.position,
+        stack = { name = item, count = 1, quality = snap.quality },
+        allow_belts = false,
+    }
+    if not spilled or #spilled == 0 then
+        log("castra-prime: could not drop item for " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
+        return false
+    end
+    return true
 end
 
 local function rebuild_k2_buildings()
@@ -1050,6 +1132,7 @@ local function rebuild_k2_buildings()
             quality = snap.quality,
             force = snap.force,
             create_build_effect_smoke = false,
+            preserve_ghosts_and_corpses = true,
             raise_built = true,
         }
         snap.new_entity = new_entity
@@ -1058,7 +1141,7 @@ local function rebuild_k2_buildings()
                 rebuilt[snap.unit_number] = new_entity
             end
         else
-            drop_k2_building(surface, snap)
+            snap.drop_succeeded = drop_k2_building(surface, snap)
             snap.failure_handled = true
         end
     end
@@ -1112,22 +1195,15 @@ local function rebuild_k2_buildings()
                     if source and target_connector then
                         if new_entity.valid and target.valid then
                             local connected = source.connect_to(target_connector, false, wire.origin)
-                            if not connected then
-                                local already_connected = false
-                                for _, connection in pairs(source.connections) do
-                                    if connection.target == target_connector then
-                                        already_connected = true
-                                        break
-                                    end
-                                end
-                                if not already_connected then
-                                    log("castra-prime: failed to restore wire for " .. snap.name)
-                                end
+                            if not connected and not source.is_connected_to(target_connector, wire.origin) then
+                                log("castra-prime: failed to restore wire for " .. snap.name)
                             end
                         end
                     else
                         log("castra-prime: missing wire connector while restoring " .. snap.name)
                     end
+                else
+                    log("castra-prime: lost a wire of " .. snap.name .. " to a building that was not rebuilt")
                 end
             end
         end
@@ -1146,9 +1222,14 @@ local function rebuild_k2_buildings()
         else
             failed = failed + 1
             if snap.rebuild_attempted and not snap.failure_handled then
-                drop_k2_building(surface, snap)
+                snap.drop_succeeded = drop_k2_building(surface, snap)
+                snap.failure_handled = true
+            elseif not snap.rebuild_attempted then
+                log("castra-prime: could not remove " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
             end
-            snap.force.print { "castra-message.k2-building-rebuild-failed", gps }
+            if snap.drop_succeeded then
+                snap.force.print { "castra-message.k2-building-rebuild-failed", gps }
+            end
         end
     end
 
@@ -1158,7 +1239,22 @@ local function rebuild_k2_buildings()
 end
 
 script.on_configuration_changed(function()
-    if game.surfaces["castra"] then
+    take_original_storage()
+
+    -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
+    -- magazines after its realistic weapons are turned off
+    if storage.castra and storage.castra.enemy then
+        item_cache.update_castra_enemy_data()
+    end
+
+    local has_k2_buildings = false
+    for name in pairs(k2_parts) do
+        if prototypes.entity[name] then
+            has_k2_buildings = true
+            break
+        end
+    end
+    if has_k2_buildings and game.surfaces["castra"] then
         storage.castra = storage.castra or {}
         storage.castra.rebuild_k2_buildings = true
     end
@@ -1210,9 +1306,11 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
                 ",level=" ..
                 enemy_force.current_research.level ..
                 "] " .. current_research_progress .. "% at " .. research_speed .. "/m")
-        elseif trigger_research then
+        elseif storage.castra and storage.castra.trigger_research
+            and enemy_force.technologies[storage.castra.trigger_research] then
+            local trigger_technology = enemy_force.technologies[storage.castra.trigger_research]
             player.print("Currently researching: [technology=" ..
-                trigger_research.name .. ",level=" .. trigger_research.level .. "]")
+                trigger_technology.name .. ",level=" .. trigger_technology.level .. "]")
         else
             player.print("Curre researching nothing, or a trigger technology.")
         end

@@ -18,5 +18,6 @@
     "? modules-t4",
     "! castra"
   ],
+  "migrates_from": ["castra"],
   "description": "Adds Castra, a military planet where the enemy researches technologies and upgrades its bases. Make battlefield science packs and craft military gear in the Forge. A fork of Castra by Bartz24."
 }
