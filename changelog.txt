@@ -1,4 +1,22 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.10.0
+Date: 2026-12-21
+  Info:
+    - Faster game loading with many mods
+    - Castra Prime takes over the data of the original Castra mod when you switch
+  Bugfixes:
+    - Labs, landing pads and rocket silos keep the pollution other mods give them
+    - Castra enemies no longer research hidden technologies over and over
+    - Weapon, ammo, armor and equipment recipes keep working in other mods' machines
+    - Krastorio 2 buildings that Castra Prime cannot rebuild no longer drop their item on belts
+    - No crash when Castra enemies place turrets after Krastorio 2 realistic weapons are turned off
+    - Fixed a possible desync when a player joins while Castra enemies research a trigger technology
+    - Enemy data collectors drop nickel plates again
+    - Data collectors you placed can be picked up again after a jammer recaptures them
+    - Castra discovery technology icon has a shadow like the vanilla planets
+  Locale:
+    - Castra briefing explains where data pollution comes from and what jammer radars do
+---------------------------------------------------------------------------------------------------
 Version: 0.9.6
 Date: 2026-12-18
   Info:

@@ -1,6 +1,6 @@
 {
   "name": "castra-prime",
-  "version": "0.9.6",
+  "version": "0.10.0",
   "title": "Castra Prime",
   "author": "Deadpoolweid",
   "homepage": "https://github.com/GreenTech-Solutions/castra-prime",
@@ -18,6 +18,8 @@
     "? modules-t4",
     "! castra"
   ],
-  "migrates_from": ["castra"],
+  "migrates_from": [
+    "castra"
+  ],
   "description": "Adds Castra, a military planet where the enemy researches technologies and upgrades its bases. Make battlefield science packs and craft military gear in the Forge. A fork of Castra by Bartz24."
 }
