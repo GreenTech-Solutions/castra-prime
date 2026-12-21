@@ -372,7 +372,7 @@ data:extend(
     {
       type = "recipe",
       name = "forge",
-      categories = {"castra-crafting"},
+      categories = {"crafting", "castra-forge"},
       enabled = false,
       energy_required = 20,
       ingredients = {
