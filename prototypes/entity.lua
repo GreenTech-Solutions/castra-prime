@@ -322,7 +322,7 @@ data:extend({
             {
                 type = "item",
                 item = "nickel-plate",
-                name = "advanced-circuit",
+                name = "nickel-plate",
                 independent_probability = 1,
                 amount_min = 6,
                 amount_max = 20
