@@ -984,8 +984,8 @@ local function jammer_updates(event)
     end
 end
 
--- Castra 0.9.5 and razi's castra-expansion-nests.lua migration removed Krastorio 2's hidden turrets.
--- The flag is set on every mod configuration change because razi's migration can run after Castra on an old save.
+-- Castra 0.9.5 and an old razi-protocol migration removed Krastorio 2's hidden turrets.
+-- The check runs on every mod configuration change because the razi-protocol one can still run on an old save.
 -- Rebuilding runs on the first tick, after all mods, including Krastorio 2, finish their on_configuration_changed
 -- handlers. If no buildings are missing their turrets, nothing changes.
 local k2_parts = {
@@ -1007,20 +1007,32 @@ end
 
 ---@param surface LuaSurface
 ---@param snap table
+---@return boolean
 local function drop_k2_building(surface, snap)
     if snap.new_entity and snap.new_entity.valid then
         snap.new_entity.destroy { raise_destroy = true }
+        if snap.new_entity.valid then
+            log("castra-prime: could not remove " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
+            return false
+        end
     end
     local entity_prototype = prototypes.entity[snap.name]
     local place_items = entity_prototype and entity_prototype.items_to_place_this
     local item = place_items and place_items[1] and place_items[1].name
-    if item then
-        surface.spill_item_stack {
-            position = snap.position,
-            stack = { name = item, count = 1, quality = snap.quality },
-            force = snap.force,
-        }
+    if not item then
+        log("castra-prime: could not drop item for " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
+        return false
     end
+    local spilled = surface.spill_item_stack {
+        position = snap.position,
+        stack = { name = item, count = 1, quality = snap.quality },
+        allow_belts = false,
+    }
+    if not spilled or #spilled == 0 then
+        log("castra-prime: could not drop item for " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
+        return false
+    end
+    return true
 end
 
 local function rebuild_k2_buildings()
@@ -1107,6 +1119,7 @@ local function rebuild_k2_buildings()
             quality = snap.quality,
             force = snap.force,
             create_build_effect_smoke = false,
+            preserve_ghosts_and_corpses = true,
             raise_built = true,
         }
         snap.new_entity = new_entity
@@ -1115,7 +1128,7 @@ local function rebuild_k2_buildings()
                 rebuilt[snap.unit_number] = new_entity
             end
         else
-            drop_k2_building(surface, snap)
+            snap.drop_succeeded = drop_k2_building(surface, snap)
             snap.failure_handled = true
         end
     end
@@ -1169,22 +1182,15 @@ local function rebuild_k2_buildings()
                     if source and target_connector then
                         if new_entity.valid and target.valid then
                             local connected = source.connect_to(target_connector, false, wire.origin)
-                            if not connected then
-                                local already_connected = false
-                                for _, connection in pairs(source.connections) do
-                                    if connection.target == target_connector then
-                                        already_connected = true
-                                        break
-                                    end
-                                end
-                                if not already_connected then
-                                    log("castra-prime: failed to restore wire for " .. snap.name)
-                                end
+                            if not connected and not source.is_connected_to(target_connector, wire.origin) then
+                                log("castra-prime: failed to restore wire for " .. snap.name)
                             end
                         end
                     else
                         log("castra-prime: missing wire connector while restoring " .. snap.name)
                     end
+                else
+                    log("castra-prime: lost a wire of " .. snap.name .. " to a building that was not rebuilt")
                 end
             end
         end
@@ -1203,9 +1209,14 @@ local function rebuild_k2_buildings()
         else
             failed = failed + 1
             if snap.rebuild_attempted and not snap.failure_handled then
-                drop_k2_building(surface, snap)
+                snap.drop_succeeded = drop_k2_building(surface, snap)
+                snap.failure_handled = true
+            elseif not snap.rebuild_attempted then
+                log("castra-prime: could not remove " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
             end
-            snap.force.print { "castra-message.k2-building-rebuild-failed", gps }
+            if snap.drop_succeeded then
+                snap.force.print { "castra-message.k2-building-rebuild-failed", gps }
+            end
         end
     end
 
@@ -1221,7 +1232,14 @@ script.on_configuration_changed(function()
         item_cache.update_castra_enemy_data()
     end
 
-    if game.surfaces["castra"] then
+    local has_k2_buildings = false
+    for name in pairs(k2_parts) do
+        if prototypes.entity[name] then
+            has_k2_buildings = true
+            break
+        end
+    end
+    if has_k2_buildings and game.surfaces["castra"] then
         storage.castra = storage.castra or {}
         storage.castra.rebuild_k2_buildings = true
     end
