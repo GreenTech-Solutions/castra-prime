@@ -14,6 +14,12 @@ data:extend({
         order = "f[castra]"
     },
     {
+      type = "item-subgroup",
+      name = "castra-tiles",
+      group = "tiles",
+      order = "h"
+    },
+    {
         type = "item",
         name = "forge",
         icon = "__castra-prime-assets__/graphics/atom-forge/atom-forge-icon.png",

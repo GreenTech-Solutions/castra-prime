@@ -47,6 +47,18 @@ asteroid_util.gleba_castra =
   }
 }
 
+local clouds = effects.default_clouds_effect_properties()
+clouds.opacity = 0.5
+clouds.opacity_at_night = 0.1
+clouds.density = 0.5
+clouds.scale = 0.2
+clouds.movement_speed_multiplier = 2
+clouds.shape_warp_strength = 0.1
+
+local fog = effects.default_fog_effect_properties()
+fog.color1 = {}
+fog.color2 = {}
+
 data:extend(
 {
   {
@@ -85,7 +97,8 @@ data:extend(
     pollutant_type = "data",
     surface_render_parameters =
     {
-      clouds = effects.default_clouds_effect_properties()
+      clouds = clouds,
+      fog = fog
     },
     persistent_ambient_sounds =
     {

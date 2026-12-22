@@ -2,6 +2,7 @@ local item_cache = require("castra-cache")
 local base_gen = require("base-generator")
 local base_upgrades = require("base-upgrades")
 local migrated_storage = require("migrated_storage")
+local mapgen = require("scripts.map-gen.castra")
 
 local function take_original_storage()
     local old = migrated_storage.take({ "castra" })
