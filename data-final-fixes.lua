@@ -54,7 +54,7 @@ if settings.startup["castra-prime-forge-glow"].value then
             filename = "__castra-prime-assets__/graphics/atom-forge/atom-forge-hr-emission-1.png",
             frame_count = 64,
             line_length = 8,
-            shift = { 0, -1 },
+            shift = { 0, -0.5 },
             draw_as_glow = true,
             blend_mode = "additive"
         })
@@ -105,3 +105,36 @@ if settings.startup["castra-prime-nerf-enemy-bases"].value then
         end
     end
 end
+
+-- The numbers match get_jamming_range and get_combat_roboport_range in control.lua
+---@param entity table?
+---@param base integer
+---@param per_level number
+---@param tint data.Color
+local function set_range_preview(entity, base, per_level, tint)
+    if not entity then
+        return
+    end
+
+    local quality_multipliers = {}
+    for name, quality in pairs(data.raw.quality) do
+        quality_multipliers[name] = math.floor(base + quality.level * per_level) / base
+    end
+
+    entity.radius_visualisation_specification = {
+        distance = base,
+        distance_quality_multiplier = quality_multipliers,
+        draw_in_cursor = true,
+        draw_on_selection = true,
+        sprite = {
+            filename = "__core__/graphics/white-square.png",
+            width = 10,
+            height = 10,
+            priority = "extra-high-no-scale",
+            tint = tint
+        }
+    }
+end
+
+set_range_preview(data.raw["radar"]["jammer-radar"], 30, 1.5, { 0.25, 0, 0.25, 0.35 })
+set_range_preview(data.raw["container"]["combat-roboport"], 20, 1, { 0.2, 0, 0, 0.2 })

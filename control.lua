@@ -1273,6 +1273,16 @@ script.on_configuration_changed(function()
         item_cache.update_castra_enemy_data()
     end
 
+    -- Ranges are part of the prototypes now, a rectangle that the script drew earlier would stay on the map for good
+    if storage.castra and storage.castra.rendering_range_players then
+        for _, rectangle in pairs(storage.castra.rendering_range_players) do
+            if rectangle.valid then
+                rectangle.destroy()
+            end
+        end
+        storage.castra.rendering_range_players = nil
+    end
+
     local has_k2_buildings = false
     for name in pairs(k2_parts) do
         if prototypes.entity[name] then
@@ -1353,57 +1363,6 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
         else
             player.print { "castra-message.research-none" }
         end
-    end
-end)
-
-local function draw_rect_range(player, center, surface, range, color)
-    -- Round to nearest 0.5
-    local x = math.floor(center.x * 2 + 0.5) / 2
-    local y = math.floor(center.y * 2 + 0.5) / 2
-
-    local rectangle = rendering.draw_rectangle {
-        color = color,
-        filled = true,
-        left_top = { x = x - range, y = y - range },
-        right_bottom = { x = x + range, y = y + range },
-        surface = surface,
-        players = { player },
-        draw_on_ground = true
-    }
-    storage.castra = storage.castra or {}
-    storage.castra.rendering_range_players = storage.castra.rendering_range_players or {}
-    storage.castra.rendering_range_players[player.index] = rectangle
-end
-
-local function clear_rect_range_render(player)
-    if storage.castra and storage.castra.rendering_range_players and storage.castra.rendering_range_players[player.index] then
-        storage.castra.rendering_range_players[player.index].destroy()
-        storage.castra.rendering_range_players[player.index] = nil
-    end
-end
-
--- Draw combat roboport/jamming range when a roboport entity is selected
-script.on_event(defines.events.on_selected_entity_changed, function(event)
-    local player = game.players[event.player_index]
-    if not player then
-        return
-    end
-
-    clear_rect_range_render(player)
-
-    local entity = player.selected
-    if not entity then
-        return
-    end
-
-    if entity.name == "combat-roboport" and entity.force == player.force then
-        local range = get_combat_roboport_range(entity.quality)
-        local color = { r = 1, g = 0, b = 0, a = 0.1 }
-        draw_rect_range(player, entity.position, entity.surface, range, color)
-    elseif entity.name == "jammer-radar" and entity.force == player.force and entity.surface.name == "castra" then
-        local range = get_jamming_range(entity.quality)
-        local color = { r = 0.5, g = 0, b = 0.5, a = 0.7 }
-        draw_rect_range(player, entity.position, entity.surface, range, color)
     end
 end)
 
