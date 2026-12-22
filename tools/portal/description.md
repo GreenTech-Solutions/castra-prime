@@ -52,7 +52,7 @@ Use [Castra Krastorio Compatibility+](https://mods.factorio.com/mod/castra-krast
 
 By default, Cargo landing pad capacity research requires battlefield science, and with Maraxsis and Landing Pad Research installed together also hydraulic science.
 
-Igrys can load alongside Castra Prime. The enemy can get stuck switching between two mutually exclusive Igrys technologies. If that happens, add one of them to "Technologies the enemy can't research".
+Igrys can load alongside Castra Prime.
 
 Enemy bases use a fixed set of turrets, and the enemy's vehicle is its own tank. Turrets and vehicles from other mods don't appear there.
 

@@ -32,6 +32,8 @@ function containsValue(array, value)
     return false
 end
 
+local get_banned_technologies
+
 local function update_item_cache()
     has_item_cache = {}
     for _, recipe in pairs(game.forces["enemy"].recipes) do
@@ -48,6 +50,21 @@ local function update_item_cache()
         end
 
         ::skip_item_check::
+    end
+
+    -- Another recipe can give the item of a banned one, such as tank-nickel. Only the item named like the recipe
+    -- goes, and it stays while another technology keeps that recipe enabled
+    local enemy_recipes = game.forces["enemy"].recipes
+    for name in pairs(get_banned_technologies()) do
+        local technology = prototypes.technology[name]
+        for _, effect in pairs(technology and technology.effects or {}) do
+            if effect.type == "unlock-recipe" then
+                local recipe = enemy_recipes[effect.recipe]
+                if recipe and not recipe.enabled then
+                    has_item_cache[effect.recipe] = nil
+                end
+            end
+        end
     end
 end
 
@@ -244,7 +261,7 @@ local function read_banned_list()
     return banned, unknown_names, protected_names
 end
 
-local function get_banned_technologies()
+function get_banned_technologies()
     local banned = read_banned_list()
     local protected = get_protected_technologies()
 
@@ -263,6 +280,24 @@ local function is_technology_banned(name)
     return get_banned_technologies()[name] == true
 end
 
+---@param technology LuaTechnology?
+---@param banned table<string, boolean>
+---@return boolean
+local function is_blocked_by_ban(technology, banned)
+    if not technology then
+        return false
+    end
+    if banned[technology.name] then
+        return true
+    end
+    for prerequisite_name in pairs(technology.prerequisites) do
+        if banned[prerequisite_name] then
+            return true
+        end
+    end
+    return false
+end
+
 local function apply_technology_bans()
     local enemy_force = game.forces["enemy"]
     storage.castra.banned_technologies = storage.castra.banned_technologies or {}
@@ -278,11 +313,12 @@ local function apply_technology_bans()
         end
     end
 
-    while enemy_force.current_research and banned[enemy_force.current_research.name] do
+    while enemy_force.current_research and is_blocked_by_ban(enemy_force.current_research, banned) do
         enemy_force.cancel_current_research()
     end
 
-    if storage.castra.trigger_research and banned[storage.castra.trigger_research] then
+    if storage.castra.trigger_research
+        and is_blocked_by_ban(enemy_force.technologies[storage.castra.trigger_research], banned) then
         storage.castra.trigger_research = nil
     end
 

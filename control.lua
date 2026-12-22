@@ -971,7 +971,7 @@ local function jammer_updates(event)
             -- destroyed_event removes the captured collector from this list
             for i = #storage.castra.dataCollectors, 1, -1 do
                 local dataCollector = storage.castra.dataCollectors[i]
-                if dataCollector.valid then
+                if dataCollector and dataCollector.valid then
                     -- If there is a jammer radar with power nearby, convert it
                     local jammers = storage.castra.data_collectors_jammers[dataCollector.unit_number] or {}
                     for _, jammer in pairs(jammers) do
@@ -1281,6 +1281,17 @@ script.on_configuration_changed(function()
             end
         end
         storage.castra.rendering_range_players = nil
+    end
+
+    -- A saved order keeps its old distraction. Tanks in a group are left alone, the group gets them a new order when
+    -- it arrives to build
+    local surface = game.surfaces["castra"]
+    if surface then
+        for _, tank in pairs(surface.find_entities_filtered { name = "castra-enemy-tank", force = "enemy" }) do
+            if tank.valid and tank.commandable and not tank.commandable.parent_group then
+                tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(surface), ticks_to_wait = math.random(600, 5000) }
+            end
+        end
     end
 
     local has_k2_buildings = false
