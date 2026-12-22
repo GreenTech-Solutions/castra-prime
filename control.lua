@@ -411,7 +411,7 @@ local function update_castra_research_progress(event)
         if current_research_units > 0 then
             local progress = enemy_force.research_progress * current_research_units + research_speed
             if progress / current_research_units >= 1 then
-                if not settings.global["castra-prime-suppress-research-msg"].value then
+                if not settings.global["castra-prime-hide-research-msg"].value then
                     game.forces["player"].print("Castra enemies have completed [technology=" ..
                         enemy_force.current_research.name .. ",level=" .. enemy_force.current_research.level .. "]")
                 end
@@ -527,7 +527,7 @@ local function update_castra_research_progress(event)
             if storage.castra.trigger_research and not completed_tech then
                 local progress = nextResearch.saved_progress * 10 + research_speed
                 if progress >= 10 then
-                    if not settings.global["castra-prime-suppress-research-msg"].value then
+                    if not settings.global["castra-prime-hide-research-msg"].value then
                         game.forces["player"].print("Castra enemies have completed [technology=" ..
                             nextResearch.name .. ",level=" .. nextResearch.level .. "]")
                     end
@@ -544,7 +544,7 @@ local function update_castra_research_progress(event)
                     game.forces["player"].technologies and
                     game.forces["player"].technologies["castra-enemy-research"] and
                     game.forces["player"].technologies["castra-enemy-research"].researched then
-                    if not settings.global["castra-prime-suppress-research-msg"].value then
+                    if not settings.global["castra-prime-hide-research-msg"].value then
                         game.forces["player"].print("Castra enemies have started [technology=" ..
                             nextResearch.name .. ",level=" .. nextResearch.level .. "]")
                     end

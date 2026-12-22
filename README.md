@@ -26,7 +26,7 @@ Startup settings need a restart.
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | Enemy Research Rate Multiplier | Map | 1 | Multiplies enemy research speed, from 0.01 to 100. The engine can limit high values |
-| Hide messages about enemy research | Map | Off | Hides the chat messages about enemy research |
+| Hide messages about enemy research | Map | On | Hides the chat messages about enemy research |
 | Disable Enemy Artillery | Startup | Off | Blocks the enemy's artillery research and new artillery turrets. Existing turrets stay |
 | Enemy bases will not build land mines. | Startup | Off | Blocks the enemy's land mine research and new mines. Existing mines stay |
 | Disable Enemy Nuclear Ammo | Startup | Off | Enemy rocket and artillery turrets load conventional ammo instead. Loaded nuclear ammo stays |
