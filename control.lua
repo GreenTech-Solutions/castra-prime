@@ -210,6 +210,15 @@ local function find_nearby_data_collector(position, range)
     return nil
 end
 
+---@param surface LuaSurface
+local function tank_distraction(surface)
+    -- Distracted by any entity, tanks would shoot rails and belts on their way. by_enemy makes them attack on peaceful maps too
+    if surface.peaceful_mode then
+        return defines.distraction.by_damage
+    end
+    return defines.distraction.by_enemy
+end
+
 function give_tank_random_command(tank, selection)
     -- 80% to wander
     -- 5% to make a new base
@@ -224,7 +233,7 @@ function give_tank_random_command(tank, selection)
     local randSelection = selection or math.random()
     if randSelection < 0.80 then
         -- Wander
-        tank.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
         return
     elseif randSelection < 0.85 then
         -- Expansion
@@ -235,13 +244,17 @@ function give_tank_random_command(tank, selection)
             base_gen.create_enemy_base(area)
         end
         -- Wander again
-        tank.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
+    elseif tank.surface.peaceful_mode then
+        -- Peaceful mode: only wander. An order to go to a collector can fail, and a tank without an order attacks what is near
+        tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
+        return
     elseif randSelection < 0.95 then
         -- Pick a random data collector to go to from storage
         if storage.castra and storage.castra.dataCollectors and #storage.castra.dataCollectors > 0 then
             local dataCollector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
             if dataCollector.valid then
-                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, distraction = defines.distraction.by_anything }
+                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, distraction = tank_distraction(tank.surface) }
                 return
             end
         end
@@ -251,7 +264,7 @@ function give_tank_random_command(tank, selection)
         local entities = tank.surface.find_entities_filtered { force = playerForce, area = { { tank.position.x - 100, tank.position.y - 100 }, { tank.position.x + 100, tank.position.y + 100 } } }
         for _, entity in pairs(entities) do
             if entity.valid and entity.is_military_target then
-                tank.commandable.set_command { type = defines.command.attack_area, destination = entity.position, radius = 8, distraction = defines.distraction.by_anything }
+                tank.commandable.set_command { type = defines.command.attack_area, destination = entity.position, radius = 8, distraction = tank_distraction(tank.surface) }
                 return
             end
         end
@@ -259,13 +272,13 @@ function give_tank_random_command(tank, selection)
         -- Find the nearest player entity
         local closest = tank.surface.find_nearest_enemy { position = tank.position, force = tank.force, max_distance = 500 }
         if closest then
-            tank.commandable.set_command { type = defines.command.attack_area, destination = closest.position, radius = 8, distraction = defines.distraction.by_anything }
+            tank.commandable.set_command { type = defines.command.attack_area, destination = closest.position, radius = 8, distraction = tank_distraction(tank.surface) }
             return
         end
     end
 
     -- Default to wander
-    tank.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+    tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
 end
 
 -- on_entity_spawned for deleting data-collector-<item> when it spawns and dropping its loot
@@ -301,11 +314,11 @@ script.on_event(defines.events.on_build_base_arrived, function(event)
         group.destroy()
         for _, unit in pairs(members) do
             if unit.valid and unit.commandable then
-                unit.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+                unit.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(unit.surface), ticks_to_wait = math.random(600, 5000) }
             end
         end
     elseif event.unit and event.unit.valid and event.unit.surface.name == "castra" and event.unit.commandable then
-        event.unit.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+        event.unit.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(event.unit.surface), ticks_to_wait = math.random(600, 5000) }
     end
 end)
 
@@ -955,7 +968,9 @@ local function jammer_updates(event)
 
         -- Convert 1 data collector to jammed-data-collector
         if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
-            for _, dataCollector in pairs(storage.castra.dataCollectors) do
+            -- destroyed_event removes the captured collector from this list
+            for i = #storage.castra.dataCollectors, 1, -1 do
+                local dataCollector = storage.castra.dataCollectors[i]
                 if dataCollector.valid then
                     -- If there is a jammer radar with power nearby, convert it
                     local jammers = storage.castra.data_collectors_jammers[dataCollector.unit_number] or {}
@@ -976,7 +991,7 @@ local function jammer_updates(event)
                             if captured_collector and captured_collector.valid then
                                 storage.castra.player_collector_positions[position_key] = nil
                                 storage.castra.capture_failures[dataCollector.unit_number] = nil
-                                dataCollector.destroy()
+                                dataCollector.destroy({ raise_destroy = true })
                             elseif not storage.castra.capture_failures[dataCollector.unit_number] then
                                 storage.castra.capture_failures[dataCollector.unit_number] = true
                                 log(string.format(
