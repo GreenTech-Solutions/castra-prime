@@ -20,7 +20,7 @@ Smelt millerite into nickel plates, mine gunpowder and tap hydrogen sulfide vent
 
 Pick up battlefield data packets around active collectors and get them to your Forge before they spoil. On Castra, you combine the packets with tanks and uranium rounds to make battlefield science packs.
 
-By default, you need that science for railguns and their first damage upgrade, Refined flammables, Follower robot count, Personal battery MK3, promethium science and the atomic bomb. The packs open new gear too, such as the combat roboport, and repeatable productivity research for engines and ammo.
+By default, you need that science for railguns and their damage upgrades, Refined flammables, Follower robot count, Personal battery MK3, promethium science and the atomic bomb. The packs open new gear too, such as the combat roboport, and repeatable productivity research for engines and ammo.
 
 In Peaceful mode, collectors still drop items. They also spawn tanks once the enemy researches them, but the tanks don't attack first. With the "No enemies" map option, collectors drop no battlefield data packets, so you can't make the science. Roaming tanks can start new bases away from existing collectors. Later, you can take over a collector with a powered jammer radar of at least the same quality. Capture collectors instead of destroying them if you want a steady supply of packets. A jammed collector can produce packets for you. Without a powered jammer radar in range, it runs out of fuel and starts to lose health. When it breaks down, an enemy collector appears in its place.
 
@@ -50,7 +50,7 @@ New maps give you starter deposits of Castra's resources except uranium. You can
 
 Use [Castra Krastorio Compatibility+](https://mods.factorio.com/mod/castra-krastorio-compatibility-plus) with Krastorio 2 Spaced Out. Castra Prime includes built-in adjustments for Muluna, Cerys and modules-t4.
 
-By default, Cargo landing pad capacity research requires battlefield science, and with Maraxsis and Landing Pad Research installed together also hydraulic science.
+If a mod adds Cargo landing pad capacity research, by default it requires battlefield science. With Maraxsis and Landing Pad Research installed together, it also requires hydraulic science.
 
 Igrys can load alongside Castra Prime.
 

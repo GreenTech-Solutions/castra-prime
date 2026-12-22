@@ -219,6 +219,16 @@ local function tank_distraction(surface)
     return defines.distraction.by_enemy
 end
 
+---@param surface LuaSurface
+local function wander_command(surface)
+    local command = { type = defines.command.wander, distraction = tank_distraction(surface) }
+    -- A tank attacks what is near when its order ends, so on peaceful maps the order has no end
+    if not surface.peaceful_mode then
+        command.ticks_to_wait = math.random(600, 5000)
+    end
+    return command
+end
+
 function give_tank_random_command(tank, selection)
     -- 80% to wander
     -- 5% to make a new base
@@ -233,7 +243,7 @@ function give_tank_random_command(tank, selection)
     local randSelection = selection or math.random()
     if randSelection < 0.80 then
         -- Wander
-        tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command(wander_command(tank.surface))
         return
     elseif randSelection < 0.85 then
         -- Expansion
@@ -244,10 +254,10 @@ function give_tank_random_command(tank, selection)
             base_gen.create_enemy_base(area)
         end
         -- Wander again
-        tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command(wander_command(tank.surface))
     elseif tank.surface.peaceful_mode then
         -- Peaceful mode: only wander. An order to go to a collector can fail, and a tank without an order attacks what is near
-        tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command(wander_command(tank.surface))
         return
     elseif randSelection < 0.95 then
         -- Pick a random data collector to go to from storage
@@ -278,7 +288,7 @@ function give_tank_random_command(tank, selection)
     end
 
     -- Default to wander
-    tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(tank.surface), ticks_to_wait = math.random(600, 5000) }
+    tank.commandable.set_command(wander_command(tank.surface))
 end
 
 -- on_entity_spawned for deleting data-collector-<item> when it spawns and dropping its loot
@@ -314,11 +324,11 @@ script.on_event(defines.events.on_build_base_arrived, function(event)
         group.destroy()
         for _, unit in pairs(members) do
             if unit.valid and unit.commandable then
-                unit.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(unit.surface), ticks_to_wait = math.random(600, 5000) }
+                unit.commandable.set_command(wander_command(unit.surface))
             end
         end
     elseif event.unit and event.unit.valid and event.unit.surface.name == "castra" and event.unit.commandable then
-        event.unit.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(event.unit.surface), ticks_to_wait = math.random(600, 5000) }
+        event.unit.commandable.set_command(wander_command(event.unit.surface))
     end
 end)
 
@@ -1286,12 +1296,13 @@ script.on_configuration_changed(function()
     -- A saved order keeps its old distraction. Tanks in a group are left alone, the group gets them a new order when
     -- it arrives to build
     local surface = game.surfaces["castra"]
-    if surface then
+    if surface and storage.castra and not storage.castra.tank_orders_reset then
         for _, tank in pairs(surface.find_entities_filtered { name = "castra-enemy-tank", force = "enemy" }) do
             if tank.valid and tank.commandable and not tank.commandable.parent_group then
-                tank.commandable.set_command { type = defines.command.wander, distraction = tank_distraction(surface), ticks_to_wait = math.random(600, 5000) }
+                tank.commandable.set_command(wander_command(surface))
             end
         end
+        storage.castra.tank_orders_reset = true
     end
 
     local has_k2_buildings = false
