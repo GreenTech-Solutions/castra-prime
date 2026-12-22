@@ -1,4 +1,23 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.11.0
+Date: 2026-12-22
+  Features:
+    - Admin command /castra-trim-turrets removes enemy turrets above the limit in older saves
+  Bugfixes:
+    - Enemy bases refill their turrets with ammo and fuel again
+    - Enemy bases stop adding turrets once a data collector has 6 of one kind nearby
+    - Enemy turrets keep their ammo when their quality goes up
+    - Enemy walls no longer disappear when their quality goes up
+    - Enemy roboports and solar panels can also go up in quality
+    - Enemy bases connect more of their unpowered buildings with power poles
+    - New enemy roboports start with construction robots
+    - Player buildings near an enemy base no longer count towards its building limits
+    - Enemies can research artillery and land mines again after you turn off their blocking settings
+    - Battlefield data packets can drop farther from a collector when nearby ground is crowded
+    - Enemy bases build the walls they are missing instead of another base next door
+    - No crash when Castra enemies build walls where none of their buildings are left
+    - Enemy walls no longer stretch out to passing tanks and land mines
+---------------------------------------------------------------------------------------------------
 Version: 0.10.0
 Date: 2026-12-21
   Info:
