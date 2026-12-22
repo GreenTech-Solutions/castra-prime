@@ -38,6 +38,12 @@ Startup settings need a restart.
 | Extend data packet spoilage time | Startup | Off | Battlefield data packets spoil in 5 minutes (from 1 minute) |
 | Forge glow | Startup | On | Lights up the Forge while it crafts |
 
+## Commands
+
+| Command | Who | What it does |
+| --- | --- | --- |
+| `/castra-trim-turrets` | Admins, server console, RCON | Counts enemy turrets and combat roboports above the limit of 6 of one kind around a data collector. With `confirm`, removes them and keeps the ones closest to the collector |
+
 ## For other mods
 
 A recipe with `castra_prime_ignore = true` (set it in `data.lua`, before Castra Prime runs its `data-updates.lua`) stays out of the Forge.

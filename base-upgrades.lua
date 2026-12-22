@@ -268,6 +268,51 @@ local function upgrade_quality(data_collector)
     end
 end
 
+local function find_excess_turrets()
+    local excess_turrets = {}
+    local marked_unit_numbers = {}
+    local data_collectors = (storage.castra and storage.castra.dataCollectors) or {}
+
+    for _, data_collector in ipairs(data_collectors) do
+        if data_collector.valid and data_collector.force.name == "enemy" then
+            local area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS)
+            for _, turret_type in ipairs(config.TURRET_TYPES) do
+                local turrets = data_collector.surface.find_entities_filtered {
+                    area = area,
+                    name = base_gen.get_enemy_variant(turret_type),
+                    force = "enemy"
+                }
+                local unmarked_turrets = {}
+                for _, turret in ipairs(turrets) do
+                    if turret.valid and not marked_unit_numbers[turret.unit_number] then
+                        table.insert(unmarked_turrets, turret)
+                    end
+                end
+                table.sort(unmarked_turrets, function(first, second)
+                    local first_x = first.position.x - data_collector.position.x
+                    local first_y = first.position.y - data_collector.position.y
+                    local second_x = second.position.x - data_collector.position.x
+                    local second_y = second.position.y - data_collector.position.y
+                    local first_distance = first_x * first_x + first_y * first_y
+                    local second_distance = second_x * second_x + second_y * second_y
+                    if first_distance == second_distance then
+                        return first.unit_number < second.unit_number
+                    end
+                    return first_distance < second_distance
+                end)
+
+                for index = config.MAX_TURRETS_PER_KIND + 1, #unmarked_turrets do
+                    local turret = unmarked_turrets[index]
+                    marked_unit_numbers[turret.unit_number] = true
+                    table.insert(excess_turrets, turret)
+                end
+            end
+        end
+    end
+
+    return excess_turrets
+end
+
 return {
     add_walls = add_walls,
     add_turrets = add_turrets,
@@ -276,5 +321,6 @@ return {
     add_land_mines = add_land_mines,
     add_solar = add_solar,
     add_roboport = add_roboport,
-    upgrade_quality = upgrade_quality
+    upgrade_quality = upgrade_quality,
+    find_excess_turrets = find_excess_turrets
 }
