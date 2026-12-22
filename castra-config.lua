@@ -12,6 +12,8 @@ return {
     BASE_PLACE_RADIUS = 10,
     -- Radius used when filling turrets with ammo
     TURRET_FILL_RADIUS = 20,
+    -- Most turrets of one kind within BASE_CHECK_RADIUS of a data collector that upgrades add up to
+    MAX_TURRETS_PER_KIND = 6,
 
     -- All turret types that can appear in enemy bases, in canonical order.
     -- Used for placement (base-generator.lua) and ammo-filling (base-upgrades.lua).

@@ -1,0 +1,8 @@
+Enemy bases refill their turrets with ammo and fuel again
+Enemy bases stop adding turrets once a data collector has 6 of one kind nearby
+Enemy turrets keep their ammo when their quality goes up
+Enemy walls no longer disappear when their quality goes up
+Enemy roboports and solar panels can also go up in quality
+Enemy bases connect more of their unpowered buildings with power poles
+New enemy roboports start with construction robots
+Player buildings near an enemy base no longer count towards its building limits
