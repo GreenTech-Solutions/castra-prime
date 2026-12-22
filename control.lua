@@ -380,6 +380,11 @@ local function unlock_research_up_to(technology_name)
     end
 end
 
+---@param technology LuaTechnology
+local function technology_tag(technology)
+    return "[technology=" .. technology.name .. ",level=" .. technology.level .. "]"
+end
+
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
@@ -412,8 +417,7 @@ local function update_castra_research_progress(event)
             local progress = enemy_force.research_progress * current_research_units + research_speed
             if progress / current_research_units >= 1 then
                 if not settings.global["castra-prime-hide-research-msg"].value then
-                    game.forces["player"].print("Castra enemies have completed [technology=" ..
-                        enemy_force.current_research.name .. ",level=" .. enemy_force.current_research.level .. "]")
+                    game.forces["player"].print { "castra-message.research-completed", technology_tag(enemy_force.current_research) }
                 end
                     enemy_force.current_research.researched = true
                 -- Infinite techs will not be cleared so we need to manually clear the progress
@@ -528,8 +532,7 @@ local function update_castra_research_progress(event)
                 local progress = nextResearch.saved_progress * 10 + research_speed
                 if progress >= 10 then
                     if not settings.global["castra-prime-hide-research-msg"].value then
-                        game.forces["player"].print("Castra enemies have completed [technology=" ..
-                            nextResearch.name .. ",level=" .. nextResearch.level .. "]")
+                        game.forces["player"].print { "castra-message.research-completed", technology_tag(nextResearch) }
                     end
                     nextResearch.researched = true
                     item_cache.update_castra_enemy_data()
@@ -545,8 +548,7 @@ local function update_castra_research_progress(event)
                     game.forces["player"].technologies["castra-enemy-research"] and
                     game.forces["player"].technologies["castra-enemy-research"].researched then
                     if not settings.global["castra-prime-hide-research-msg"].value then
-                        game.forces["player"].print("Castra enemies have started [technology=" ..
-                            nextResearch.name .. ",level=" .. nextResearch.level .. "]")
+                        game.forces["player"].print { "castra-message.research-started", technology_tag(nextResearch) }
                     end
                 end
             end
@@ -1287,7 +1289,7 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
         local player = game.players[event.player_index]
         local surface = game.surfaces["castra"]
         if not item_cache.castra_exists() then
-            player.print("Castra is not available.")
+            player.print { "castra-message.castra-unavailable" }
             return
         end
 
@@ -1301,7 +1303,7 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
             end
         end
         if not hasRadar then
-            player.print("You need a powered radar on Castra to get an update on enemy research progress.")
+            player.print { "castra-message.research-needs-radar" }
             return
         end
 
@@ -1310,18 +1312,14 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
         local current_research_progress = 0
         if enemy_force.current_research then
             current_research_progress = math.floor(enemy_force.research_progress * 10000) / 100
-            player.print("Currently researching: [technology=" ..
-                enemy_force.current_research.name ..
-                ",level=" ..
-                enemy_force.current_research.level ..
-                "] " .. current_research_progress .. "% at " .. research_speed .. "/m")
+            player.print { "castra-message.research-current", technology_tag(enemy_force.current_research),
+                current_research_progress, research_speed }
         elseif storage.castra and storage.castra.trigger_research
             and enemy_force.technologies[storage.castra.trigger_research] then
             local trigger_technology = enemy_force.technologies[storage.castra.trigger_research]
-            player.print("Currently researching: [technology=" ..
-                trigger_technology.name .. ",level=" .. trigger_technology.level .. "]")
+            player.print { "castra-message.research-current-trigger", technology_tag(trigger_technology) }
         else
-            player.print("Curre researching nothing, or a trigger technology.")
+            player.print { "castra-message.research-none" }
         end
     end
 end)
@@ -1403,6 +1401,31 @@ commands.add_command("castra-spawn-base", "[DEBUG] Spawn an enemy base at your p
     player.print("Spawned enemy base with power at current position.")
 end)
 
+---@param force LuaForce
+---@param name string
+local function get_research_line_level(force, name)
+    local highest_level = nil
+    for technology_name, technology in pairs(force.technologies) do
+        local matches_name = technology_name == name
+        if not matches_name and string.sub(technology_name, 1, #name + 1) == name .. "-" then
+            matches_name = string.match(string.sub(technology_name, #name + 2), "^%d+$") ~= nil
+        end
+
+        if matches_name then
+            local level = 0
+            if technology.researched then
+                level = technology.level
+            elseif technology.level > technology.prototype.level then
+                level = technology.level - 1
+            end
+            if highest_level == nil or level > highest_level then
+                highest_level = level
+            end
+        end
+    end
+    return highest_level
+end
+
 -- Usage: /castra-research-status (admin only)
 commands.add_command("castra-research-status", "[DEBUG] Show enemy military research levels", function(event)
     local player = game.players[event.player_index]
@@ -1415,7 +1438,7 @@ commands.add_command("castra-research-status", "[DEBUG] Show enemy military rese
         { name = "physical-projectile-damage", label = "Gun turret damage" },
         { name = "stronger-explosives",        label = "Explosives damage (rockets/artillery shells)" },
         { name = "laser-weapons-damage",       label = "Laser damage" },
-        { name = "tesla-weapons-damage",       label = "Tesla damage" },
+        { name = "electric-weapons-damage",    label = "Tesla damage" },
         { name = "refined-flammables",         label = "Flamethrower damage" },
         { name = "railgun-damage",             label = "Railgun damage" },
         { name = "artillery-shell-range",      label = "Artillery range" },
@@ -1423,9 +1446,8 @@ commands.add_command("castra-research-status", "[DEBUG] Show enemy military rese
     }
     local lines = {"[SIMULAC] Military research levels:"}
     for _, entry in ipairs(entries) do
-        local tech = force.technologies[entry.name]
-        if tech then
-            local level = tech.researched and (tech.level - 1) or 0
+        local level = get_research_line_level(force, entry.name)
+        if level ~= nil then
             table.insert(lines, string.format("  %s: Lv %d", entry.label, level))
         else
             table.insert(lines, string.format("  %s: (not in this modset)", entry.label))
