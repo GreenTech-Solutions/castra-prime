@@ -81,7 +81,7 @@ local function build_enemy_wall(chunk_area, pos)
     local surface = game.surfaces["castra"]
     local enemy_force = game.forces["enemy"]
     local entities = surface.find_entities_filtered { force = enemy_force, area = { { chunk_area.left_top.x - 15, chunk_area.left_top.y - 15 }, { chunk_area.right_bottom.x + 15, chunk_area.right_bottom.y + 15 } } }
-    -- Remove walls from entities list
+    -- Only buildings shape the wall: units, robots, mines and ghosts would stretch it
     for i = #entities, 1, -1 do
         if not entities[i].valid or entities[i].type == "wall" or WALL_EXCLUDED_ENTITY_TYPES[entities[i].type] then
             table.remove(entities, i)
@@ -297,7 +297,7 @@ local function place_power_poles(chunk_area, powered_entities)
         local pole_reach = prototypes.entity[enemy_power_type].get_max_wire_distance(quality)
         
         -- Find where the solar panels are and add power poles to connect them
-        local solar_panel = find_closest_entity({ area = { top_left = { entity.position.x - 50, entity.position.y - 50 }, bottom_right = { entity.position.x + 50, entity.position.y + 50 } }, type = "solar-panel" }, power_pole_pos)
+        local solar_panel = find_closest_entity({ area = { top_left = { entity.position.x - 50, entity.position.y - 50 }, bottom_right = { entity.position.x + 50, entity.position.y + 50 } }, type = "solar-panel", force = enemy_force }, power_pole_pos)
         if solar_panel then
             -- Draw a line of poles based on the pole's max distance
             local pole_distance = math.floor(math.sqrt((power_pole_pos.x - solar_panel.position.x) ^ 2 + (power_pole_pos.y - solar_panel.position.y) ^ 2))

@@ -42,7 +42,7 @@ Startup settings need a restart.
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `/castra-trim-turrets` | Admins, server console, RCON | Counts enemy turrets and combat roboports above the limit of 6 of one kind around a data collector. With `confirm`, removes them and keeps the ones closest to the collector |
+| `/castra-trim-turrets` | Admins, server console, RCON | Counts enemy turrets and combat roboports above the limit of 6 of one kind around a data collector. With `confirm`, removes them. Every data collector keeps the 6 closest of each kind |
 
 ## For other mods
 
