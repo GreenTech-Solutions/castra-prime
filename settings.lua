@@ -46,6 +46,15 @@ data:extend({
         order = "c"
     },
     {
+        type = "string-setting",
+        name = "castra-prime-banned-technologies",
+        setting_type = "runtime-global",
+        default_value = "",
+        allow_blank = true,
+        auto_trim = true,
+        order = "d"
+    },
+    {
         type = "bool-setting",
         name = "castra-prime-disable-enemy-nukes",
         setting_type = "startup",

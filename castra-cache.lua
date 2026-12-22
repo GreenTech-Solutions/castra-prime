@@ -199,10 +199,118 @@ local enemy_capabilities = {
       disabled_setting = "castra-prime-disable-land-mines", tech_name = "land-mine" },
 }
 
+-- The enemy always gets these and everything they require, whatever the settings block
+local function get_protected_technologies()
+    local protected = {}
+
+    ---@param name string
+    local function protect(name)
+        local technology = prototypes.technology[name]
+        if not technology or protected[name] then
+            return
+        end
+        protected[name] = true
+        for prerequisite_name in pairs(technology.prerequisites) do
+            protect(prerequisite_name)
+        end
+    end
+
+    protect("gun-turret")
+    protect("stone-wall")
+    return protected
+end
+
+local function read_banned_list()
+    local protected = get_protected_technologies()
+    local banned = {}
+    local unknown_names = {}
+    local protected_names = {}
+    local seen = {}
+
+    for part in string.gmatch(settings.global["castra-prime-banned-technologies"].value, "[^,]+") do
+        local name = string.match(part, "^%s*(.-)%s*$")
+        if name ~= "" and not seen[name] then
+            seen[name] = true
+            if not prototypes.technology[name] then
+                table.insert(unknown_names, name)
+            elseif protected[name] then
+                table.insert(protected_names, name)
+            else
+                banned[name] = true
+            end
+        end
+    end
+
+    return banned, unknown_names, protected_names
+end
+
+local function get_banned_technologies()
+    local banned = read_banned_list()
+    local protected = get_protected_technologies()
+
+    for _, capability in ipairs(enemy_capabilities) do
+        local setting = capability.disabled_setting and settings.startup[capability.disabled_setting]
+        if setting and setting.value and capability.tech_name and not protected[capability.tech_name] then
+            banned[capability.tech_name] = true
+        end
+    end
+
+    return banned
+end
+
+---@param name string
+local function is_technology_banned(name)
+    return get_banned_technologies()[name] == true
+end
+
+local function apply_technology_bans()
+    local enemy_force = game.forces["enemy"]
+    storage.castra.banned_technologies = storage.castra.banned_technologies or {}
+    local banned = get_banned_technologies()
+
+    for name in pairs(storage.castra.banned_technologies) do
+        if not banned[name] then
+            storage.castra.banned_technologies[name] = nil
+            local tech = enemy_force.technologies[name]
+            if tech then
+                tech.enabled = true
+            end
+        end
+    end
+
+    while enemy_force.current_research and banned[enemy_force.current_research.name] do
+        enemy_force.cancel_current_research()
+    end
+
+    if storage.castra.trigger_research and banned[storage.castra.trigger_research] then
+        storage.castra.trigger_research = nil
+    end
+
+    for name in pairs(banned) do
+        local tech = enemy_force.technologies[name]
+        if tech then
+            -- A technology that another mod has disabled stays unrecorded, so lifting the ban does not enable it
+            if tech.enabled then
+                storage.castra.banned_technologies[name] = true
+            end
+            if tech.researched then
+                tech.researched = false
+            end
+            if tech.level > tech.prototype.level then
+                tech.level = tech.prototype.level
+            end
+            tech.saved_progress = 0
+            -- Stays last, because writing the level enables the technology
+            tech.enabled = false
+        end
+    end
+end
+
 local function update_castra_enemy_data()
     storage.castra = storage.castra or {}
     local enemy_storage = {}
 
+    apply_technology_bans()
     update_item_cache()
 
     for _, capability in ipairs(enemy_capabilities) do
@@ -210,29 +318,12 @@ local function update_castra_enemy_data()
                         settings.startup[capability.disabled_setting] and
                         settings.startup[capability.disabled_setting].value
         -- BELT AND SUSPENDERS: placement is also blocked in base-generator/base-upgrades via this cache value.
-        -- Primary block is now the tech disable below.
+        -- Primary block is the tech ban applied above.
         -- Note: cannot use "disabled and false or check_fn()" here — Lua's ternary idiom breaks when the truthy branch is `false`.
         if disabled then
             enemy_storage[capability.key] = false
         else
             enemy_storage[capability.key] = capability.check_fn()
-        end
-    end
-
-    -- BELT AND SUSPENDERS (primary block): disable the tech entirely so the enemy never researches it.
-    -- The cache check above is a secondary fallback in case tech_name is missing or a modded variant slips through.
-    for _, capability in ipairs(enemy_capabilities) do
-        if capability.disabled_setting and capability.tech_name then
-            local disabled = capability.disabled_setting and
-                            settings.startup[capability.disabled_setting] and
-                            settings.startup[capability.disabled_setting].value
-            if disabled then
-                local tech = game.forces["enemy"].technologies[capability.tech_name]
-                if tech then
-                    if tech.researched then tech.researched = false end
-                    tech.enabled = false
-                end
-            end
         end
     end
 
@@ -249,6 +340,8 @@ local function update_castra_enemy_data()
     storage.castra.enemy = enemy_storage
 end
 
+-- Enables banned technologies too, on purpose: the next update_castra_enemy_data() records them and disables them again,
+-- so lifting the ban later brings them back
 local function restore_enemy_technologies()
     for _, capability in ipairs(enemy_capabilities) do
         if capability.disabled_setting and capability.tech_name then
@@ -308,4 +401,7 @@ return {
 
     set_sorted_ammo_types = set_sorted_ammo_types,
     get_sorted_ammo_types = get_sorted_ammo_types,
+
+    read_banned_list = read_banned_list,
+    is_technology_banned = is_technology_banned,
 }

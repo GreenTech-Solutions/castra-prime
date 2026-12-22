@@ -27,6 +27,7 @@ Startup settings need a restart.
 | --- | --- | --- | --- |
 | Enemy Research Rate Multiplier | Map | 1 | Multiplies enemy research speed, from 0.01 to 100. The engine can limit high values |
 | Hide messages about enemy research | Map | On | Hides the chat messages about enemy research |
+| Technologies the enemy can't research | Map | Empty | Internal technology names separated by commas. The enemy loses a listed technology it already has. Later technologies and standing buildings stay. Gun turrets, stone walls and what they require can't be blocked |
 | Disable Enemy Artillery | Startup | Off | Blocks the enemy's artillery research and new artillery turrets. Existing turrets stay |
 | Enemy bases will not build land mines. | Startup | Off | Blocks the enemy's land mine research and new mines. Existing mines stay |
 | Disable Enemy Nuclear Ammo | Startup | Off | Enemy rocket and artillery turrets load conventional ammo instead. Loaded nuclear ammo stays |
@@ -43,6 +44,7 @@ Startup settings need a restart.
 | Command | Who | What it does |
 | --- | --- | --- |
 | `/castra-trim-turrets` | Admins, server console, RCON | Counts enemy turrets and combat roboports above the limit of 6 of one kind around a data collector. With `confirm`, removes them. Every data collector keeps the 6 closest of each kind |
+| `/castra-remove-banned` | Admins, server console, RCON | Counts enemy artillery turrets and land mines on Castra if you have blocked them with a startup setting or in the technology list. With `confirm`, removes them |
 
 ## For other mods
 

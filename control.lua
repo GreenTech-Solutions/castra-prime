@@ -1298,6 +1298,23 @@ script.on_event(defines.events.on_tick, function(event)
     jammer_updates(event)
 end)
 
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+    if event.setting ~= "castra-prime-banned-technologies" then
+        return
+    end
+
+    item_cache.update_castra_enemy_data()
+
+    local _, unknown_names, protected_names = item_cache.read_banned_list()
+    local recipient = event.player_index and game.players[event.player_index] or game
+    if #unknown_names > 0 then
+        recipient.print({ "castra-message.banned-unknown", table.concat(unknown_names, ", ") })
+    end
+    if #protected_names > 0 then
+        recipient.print({ "castra-message.banned-protected", table.concat(protected_names, ", ") })
+    end
+end)
+
 script.on_event(defines.events.on_lua_shortcut, function(event)
     -- Send the player a message an update on the enemy research progress
     if event.prototype_name == "castra-enemy-research" then
@@ -1488,37 +1505,39 @@ commands.add_command("castra-debug", "Print Castra Prime debug info", function(e
     player.print("Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
 end)
 
+---@param player LuaPlayer?
+---@param message LocalisedString
+local function print_command_result(player, message)
+    if player then
+        player.print(message)
+    else
+        localised_print(message)
+        rcon.print(message)
+    end
+end
+
 commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help" }, function(event)
     local player = event.player_index and game.players[event.player_index]
-    ---@param message LocalisedString
-    local function print_message(message)
-        if player then
-            player.print(message)
-        else
-            localised_print(message)
-            rcon.print(message)
-        end
-    end
 
     if player and not player.admin then
-        print_message({ "castra-message.trim-turrets-admin" })
+        print_command_result(player, { "castra-message.trim-turrets-admin" })
         return
     end
     if not item_cache.castra_exists() then
-        print_message({ "castra-message.trim-turrets-none" })
+        print_command_result(player, { "castra-message.trim-turrets-none" })
         return
     end
 
     local excess_turrets = base_upgrades.find_excess_turrets()
     if #excess_turrets == 0 then
-        print_message({ "castra-message.trim-turrets-none" })
+        print_command_result(player, { "castra-message.trim-turrets-none" })
         return
     end
 
     local parameter = event.parameter or ""
     parameter = string.gsub(parameter, "^%s*(.-)%s*$", "%1")
     if parameter ~= "confirm" then
-        print_message({ "castra-message.trim-turrets-count", #excess_turrets })
+        print_command_result(player, { "castra-message.trim-turrets-count", #excess_turrets })
         return
     end
 
@@ -1528,5 +1547,50 @@ commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help"
             removed = removed + 1
         end
     end
-    print_message({ "castra-message.trim-turrets-done", removed })
+    print_command_result(player, { "castra-message.trim-turrets-done", removed })
+end)
+
+commands.add_command("castra-remove-banned", { "castra-message.remove-banned-help" }, function(event)
+    local player = event.player_index and game.players[event.player_index]
+
+    if player and not player.admin then
+        print_command_result(player, { "castra-message.trim-turrets-admin" })
+        return
+    end
+
+    local banned_types = {}
+    if item_cache.is_technology_banned("artillery") then
+        table.insert(banned_types, "artillery-turret")
+    end
+    if item_cache.is_technology_banned("land-mine") then
+        table.insert(banned_types, "land-mine")
+    end
+    if #banned_types == 0 then
+        print_command_result(player, { "castra-message.remove-banned-nothing-banned" })
+        return
+    end
+
+    local surface = game.surfaces["castra"]
+    local entities = surface and surface.find_entities_filtered({ type = banned_types, force = "enemy" }) or {}
+    if #entities == 0 then
+        print_command_result(player, { "castra-message.remove-banned-none" })
+        return
+    end
+
+    local parameter = event.parameter or ""
+    parameter = string.gsub(parameter, "^%s*(.-)%s*$", "%1")
+    local confirmed = parameter == "confirm"
+
+    local counts = { ["artillery-turret"] = 0, ["land-mine"] = 0 }
+    for _, entity in ipairs(entities) do
+        if entity.valid then
+            local entity_type = entity.type
+            if not confirmed or entity.destroy({ raise_destroy = true }) then
+                counts[entity_type] = counts[entity_type] + 1
+            end
+        end
+    end
+
+    local key = confirmed and "castra-message.remove-banned-done" or "castra-message.remove-banned-count"
+    print_command_result(player, { key, counts["artillery-turret"], counts["land-mine"] })
 end)
