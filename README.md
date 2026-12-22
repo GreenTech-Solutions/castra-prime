@@ -31,7 +31,7 @@ Startup settings need a restart.
 | Enemy bases will not build land mines. | Startup | Off | Blocks the enemy's land mine research and new mines. Existing mines stay |
 | Disable Enemy Nuclear Ammo | Startup | Off | Enemy rocket and artillery turrets load conventional ammo instead. Loaded nuclear ammo stays |
 | Reduce enemy base toughness by 50%. | Startup | Off | Halves the health, regeneration and physical, explosion and laser resistances of enemy data collectors |
-| Castra Gates Late-Game Progression | Startup | On | Adds lithium batteries to the railgun, railgun turret and promethium science pack recipes, and battlefield science to promethium science and research productivity. Railgun research needs battlefield science either way |
+| Castra Gates Late-Game Progression | Startup | On | Late-game research and recipes need Castra: railguns, railgun damage 1, refined flammables, follower robot count, cargo landing pad capacity, personal battery MK3, promethium science and research productivity. Off keeps their cost and requirements as in Space Age |
 | Nauvis Nuclear Weapons | Startup | Off | Removes battlefield science from the atomic bomb research |
 | Buffed Forge | Startup | Off | Crafting speed 3 (from 2), productivity +50% (from +25%), 2.5 MW (from 3.6 MW), no +10% quality bonus. The Forge can also craft cars, tanks and spidertrons |
 | Buff Castra equipment | Startup | Off | Energy shield MK3: 450 HP, 18 HP/s and 300 kW (from 275 HP, 16 HP/s and 800 kW). Personal battery MK3: 300 MJ |

@@ -138,11 +138,13 @@ if settings.startup["castra-prime-gates-progression"].value then
 end
 
 -- Replace battery-mk3-equipment supercapacitor with lithium battery
-for _, recipe in pairs(data.raw["recipe"]) do
-    if recipe.name == "battery-mk3-equipment" then
-        for _, ingredient in pairs(recipe.ingredients) do
-            if ingredient.name == "supercapacitor" then
-                ingredient.name = "lithium-battery"
+if settings.startup["castra-prime-gates-progression"].value then
+    for _, recipe in pairs(data.raw["recipe"]) do
+        if recipe.name == "battery-mk3-equipment" then
+            for _, ingredient in pairs(recipe.ingredients) do
+                if ingredient.name == "supercapacitor" then
+                    ingredient.name = "lithium-battery"
+                end
             end
         end
     end
@@ -183,10 +185,8 @@ local function get_surface_condition(recipe, condition_type)
 end
 
 -- Limit rocket-fuel-sulfur recipe to >= 255 K if cerys is installed.
--- NOTE: "temperature" is a Cerys-defined surface property, not vanilla. If Castra's temperature
--- defaults below 255 (because we don't define it), this condition could block the recipe on
--- Castra itself. Unconfirmed in practice — if reports emerge, fix is to add a temperature
--- surface property to Castra's planet definition when Cerys is installed.
+-- NOTE: "temperature" is a Cerys-defined surface property, not vanilla.
+-- Castra sets its own temperature in prototypes/planet/planet-updates.lua.
 if mods["Cerys-Moon-of-Fulgora"] then
     local recipe = data.raw["recipe"]["rocket-fuel-sulfur"]
     if recipe then

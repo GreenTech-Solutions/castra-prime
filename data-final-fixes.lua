@@ -3,19 +3,30 @@
 -- Recycling recipes are auto-generated before our data-updates.lua ingredient changes take
 -- effect, so we patch them here after everything else has run.
 
--- battery-mk3-equipment: we replaced supercapacitor with lithium-battery in the recipe
-local battery_recycling = data.raw["recipe"]["battery-mk3-equipment-recycling"]
-if battery_recycling and battery_recycling.results then
-    for _, result in ipairs(battery_recycling.results) do
-        if result.name == "supercapacitor" then
-            result.name = "lithium-battery"
-            break
+if mods["modules-t4"] then
+    local speed_module_recycling = data.raw["recipe"]["speed-module-4-recycling"]
+    if speed_module_recycling and speed_module_recycling.results then
+        for _, result in ipairs(speed_module_recycling.results) do
+            if result.name == "tungsten-carbide" then
+                result.name = "millerite"
+            end
         end
     end
 end
 
 -- railgun and railgun-turret: we added lithium-battery when gates-progression is ON
 if settings.startup["castra-prime-gates-progression"].value then
+    -- battery-mk3-equipment: we replaced supercapacitor with lithium-battery in the recipe when gates-progression is ON
+    local battery_recycling = data.raw["recipe"]["battery-mk3-equipment-recycling"]
+    if battery_recycling and battery_recycling.results then
+        for _, result in ipairs(battery_recycling.results) do
+            if result.name == "supercapacitor" then
+                result.name = "lithium-battery"
+                break
+            end
+        end
+    end
+
     local railgun_recycling = data.raw["recipe"]["railgun-recycling"]
     if railgun_recycling and railgun_recycling.results then
         table.insert(railgun_recycling.results, {type="item", name="lithium-battery", amount=1}) -- 25% of 5

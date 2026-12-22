@@ -603,7 +603,7 @@ data:extend({
         energy_usage = "800kW",
         module_slots = 4,
         allowed_effects = { "quality" },
-        allowed_module_categories = { "quality" },
+        allowed_module_categories = mods["quality"] and { "quality" } or {},
         surface_conditions =
         {
             {
