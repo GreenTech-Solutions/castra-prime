@@ -61,6 +61,15 @@ local function select_random_quality()
     return select_random_quality_max(nil)
 end
 
+local WALL_EXCLUDED_ENTITY_TYPES = {
+    unit = true,
+    ["land-mine"] = true,
+    ["construction-robot"] = true,
+    ["logistic-robot"] = true,
+    ["combat-robot"] = true,
+    ["entity-ghost"] = true,
+}
+
 local function build_enemy_wall(chunk_area, pos)
     item_cache.build_cache_if_needed()
     local wall_type = storage.castra.enemy.wall_tier or nil
@@ -74,9 +83,13 @@ local function build_enemy_wall(chunk_area, pos)
     local entities = surface.find_entities_filtered { force = enemy_force, area = { { chunk_area.left_top.x - 15, chunk_area.left_top.y - 15 }, { chunk_area.right_bottom.x + 15, chunk_area.right_bottom.y + 15 } } }
     -- Remove walls from entities list
     for i = #entities, 1, -1 do
-        if not entities[i].valid or entities[i].type == "wall" then
+        if not entities[i].valid or entities[i].type == "wall" or WALL_EXCLUDED_ENTITY_TYPES[entities[i].type] then
             table.remove(entities, i)
         end
+    end
+
+    if #entities == 0 then
+        return
     end
 
     -- Create points to use for the convex hull. Each entity of size n x m needs to be represented by the 4 corners
