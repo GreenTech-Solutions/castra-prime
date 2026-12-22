@@ -36,7 +36,7 @@ The [README](https://github.com/GreenTech-Solutions/castra-prime#settings) lists
 
 ## Coming from Castra?
 
-Castra Prime takes over the data of the original Castra on Factorio 2.1.18 or newer. I have only tested the switch on a small 2.1 map, not on a real Castra save from Factorio 2.0. Try the switch on a copy of your save: disable Castra, enable Castra Prime and load the copy on Factorio 2.1. The two mods can't be enabled together. Check that your production lines still run and that both sides' research carried over.
+Castra Prime takes over the data of the original Castra on Factorio 2.1.18 or newer. I tested the switch on a small Factorio 2.0 save with Castra 0.5.4 and no other mods: buildings, items and research carried over. Try the switch on a copy of your save: disable Castra, enable Castra Prime and load the copy on Factorio 2.1. The two mods can't be enabled together. Check that your production lines still run and that both sides' research carried over.
 
 ## Changes from Castra
 
