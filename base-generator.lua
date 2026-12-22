@@ -61,6 +61,15 @@ local function select_random_quality()
     return select_random_quality_max(nil)
 end
 
+local WALL_EXCLUDED_ENTITY_TYPES = {
+    unit = true,
+    ["land-mine"] = true,
+    ["construction-robot"] = true,
+    ["logistic-robot"] = true,
+    ["combat-robot"] = true,
+    ["entity-ghost"] = true,
+}
+
 local function build_enemy_wall(chunk_area, pos)
     item_cache.build_cache_if_needed()
     local wall_type = storage.castra.enemy.wall_tier or nil
@@ -72,11 +81,15 @@ local function build_enemy_wall(chunk_area, pos)
     local surface = game.surfaces["castra"]
     local enemy_force = game.forces["enemy"]
     local entities = surface.find_entities_filtered { force = enemy_force, area = { { chunk_area.left_top.x - 15, chunk_area.left_top.y - 15 }, { chunk_area.right_bottom.x + 15, chunk_area.right_bottom.y + 15 } } }
-    -- Remove walls from entities list
+    -- Only buildings shape the wall: units, robots, mines and ghosts would stretch it
     for i = #entities, 1, -1 do
-        if not entities[i].valid or entities[i].type == "wall" then
+        if not entities[i].valid or entities[i].type == "wall" or WALL_EXCLUDED_ENTITY_TYPES[entities[i].type] then
             table.remove(entities, i)
         end
+    end
+
+    if #entities == 0 then
+        return
     end
 
     -- Create points to use for the convex hull. Each entity of size n x m needs to be represented by the 4 corners
@@ -145,7 +158,7 @@ local function place_roboport(chunk_area, data_collector_pos)
 
             -- Add a few construction bots and repair packs to the roboport
             if roboport then
-                if storage.castra.enemy.construction_robots then
+                if storage.castra.enemy.construction_robot then
                     roboport.insert { name = "construction-robot", count = 25, quality = select_random_quality() }
                 end
                 if storage.castra.enemy.repair_pack then
@@ -284,7 +297,7 @@ local function place_power_poles(chunk_area, powered_entities)
         local pole_reach = prototypes.entity[enemy_power_type].get_max_wire_distance(quality)
         
         -- Find where the solar panels are and add power poles to connect them
-        local solar_panel = find_closest_entity({ area = { top_left = { entity.position.x - 50, entity.position.y - 50 }, bottom_right = { entity.position.x + 50, entity.position.y + 50 } }, type = "solar-panel" }, power_pole_pos)
+        local solar_panel = find_closest_entity({ area = { top_left = { entity.position.x - 50, entity.position.y - 50 }, bottom_right = { entity.position.x + 50, entity.position.y + 50 } }, type = "solar-panel", force = enemy_force }, power_pole_pos)
         if solar_panel then
             -- Draw a line of poles based on the pole's max distance
             local pole_distance = math.floor(math.sqrt((power_pole_pos.x - solar_panel.position.x) ^ 2 + (power_pole_pos.y - solar_panel.position.y) ^ 2))
@@ -306,6 +319,23 @@ local function place_power_poles(chunk_area, powered_entities)
     end
 end
 
+---@param turret_type string
+---@param ammo string
+local function get_ammo_count(turret_type, ammo)
+    if turret_type == "artillery-turret" then
+        return 20
+    end
+    return prototypes.item[ammo].stack_size
+end
+
+---@param ammo string
+local function is_blocked_ammo(ammo)
+    if not settings.startup["castra-prime-disable-enemy-nukes"].value then
+        return false
+    end
+    return ammo == "atomic-bomb" or ammo == "hydrogen-bomb" or ammo == "cerys-neutron-bomb" or ammo == "maraxsis-fat-man"
+end
+
 local function get_corresponding_ammo(turret_type)
     item_cache.build_cache_if_needed()
     if turret_type == "gun-turret" then
@@ -316,20 +346,16 @@ local function get_corresponding_ammo(turret_type)
         return "flamethrower-ammo"
     elseif turret_type == "rocket-turret" then
         local rocket_tier = storage.castra.enemy.rocket_tier
-        if rocket_tier and settings.startup["castra-prime-disable-enemy-nukes"].value then
-            if rocket_tier == "atomic-bomb" or rocket_tier == "hydrogen-bomb" then
-                return "explosive-rocket"
-            end
+        if rocket_tier and is_blocked_ammo(rocket_tier) then
+            return "explosive-rocket"
         end
         return rocket_tier
     elseif turret_type == "railgun-turret" then
         return storage.castra.enemy.railgun_tier
     elseif turret_type == "artillery-turret" then
         local artillery_tier = storage.castra.enemy.artillery_tier
-        if artillery_tier and settings.startup["castra-prime-disable-enemy-nukes"].value then
-            if artillery_tier == "cerys-neutron-bomb" or artillery_tier == "maraxsis-fat-man" then
-                return "artillery-shell"
-            end
+        if artillery_tier and is_blocked_ammo(artillery_tier) then
+            return "artillery-shell"
         end
         return artillery_tier
     elseif turret_type == "tesla-turret" then
@@ -355,7 +381,10 @@ local function get_enemy_variant(name)
     end
 end
 
-local function place_turrets(data_collector_pos, type)
+---@param data_collector_pos MapPosition
+---@param type string?
+---@param max_count uint?
+local function place_turrets(data_collector_pos, type, max_count)
     local turret_types = nil
     if not type then
         -- Select a random turret type from the available turrets
@@ -390,7 +419,7 @@ local function place_turrets(data_collector_pos, type)
     local flamethrower_orients = { defines.direction.east, defines.direction.north, defines.direction.west, defines.direction.south }
 
     -- Place a random number of turrets around the data-collector
-    for i = 1, math.random(1, 6) do
+    for i = 1, math.min(math.random(1, 6), max_count or 6) do
         local turret_pos = game.surfaces["castra"].find_non_colliding_position(get_enemy_variant(turret_type),
             { data_collector_pos.x + math.random(-8, 8), data_collector_pos.y + math.random(-8, 8) }, 8, 0.5, true)
         if turret_pos then
@@ -410,10 +439,7 @@ local function place_turrets(data_collector_pos, type)
                 -- Add ammo to the turret
                 local ammo = get_corresponding_ammo(turret_type)
                 if ammo and ammo ~= "N_A" then
-                    local count = prototypes.item[ammo].stack_size
-                    if turret_type == "artillery-turret" then
-                        count = 20
-                    end
+                    local count = get_ammo_count(turret_type, ammo)
                     turret.insert { name = ammo, count = count, quality = select_random_quality() }
                 end
 
@@ -503,6 +529,8 @@ return {
     create_enemy_base = create_enemy_base,
     build_enemy_wall = build_enemy_wall,
     place_turrets = place_turrets,
+    get_ammo_count = get_ammo_count,
+    is_blocked_ammo = is_blocked_ammo,
     place_land_mines = place_land_mines,
     place_solar = place_solar,
     place_roboport = place_roboport,

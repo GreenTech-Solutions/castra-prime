@@ -32,6 +32,8 @@ To make the enemy easier or harder, change "Enemy Research Rate Multiplier", whi
 
 "Buffed Forge" makes the Forge faster and more productive, but it loses its quality bonus. "Buff Castra equipment" strengthens the energy shield MK3 and personal battery MK3, and "Extend data packet spoilage time" gives you longer to use a packet.
 
+Enemy bases used to pile up turrets and combat roboports without a limit. In an older save, an admin can run `/castra-trim-turrets` to see how many are above the limit and `/castra-trim-turrets confirm` to remove them.
+
 The [README](https://github.com/GreenTech-Solutions/castra-prime#settings) lists every setting with its default and exact numbers.
 
 ## Coming from Castra?

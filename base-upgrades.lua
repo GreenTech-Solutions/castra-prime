@@ -27,27 +27,23 @@ local function find_missing_powered_entities(data_collector)
     local entities = data_collector.surface.find_entities_filtered { area = area, force = "enemy" }
     local missing_powered_entities = {}
     for _, entity in pairs(entities) do
-        if entity.valid and entity.electric_buffer_size and entity.electric_buffer_size > 0 and not entity.is_connected_to_electric_network then
+        if entity.valid and entity.electric_buffer_size and entity.electric_buffer_size > 0 and not entity.is_connected_to_electric_network() then
             table.insert(missing_powered_entities, entity)
         end
     end
     return missing_powered_entities
 end
 
--- TODO: potential bug - calls create_enemy_base (spawns a full new base nearby) instead of
--- build_enemy_wall (traces walls around existing entities). The clusters of data collectors
--- seen in-game may be caused by this. Fix would be:
---   base_gen.build_enemy_wall(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), data_collector.position)
--- Leaving as-is until behavior is confirmed intentional or unintentional.
+-- build_enemy_wall widens the area by 15 itself, a larger one would wall in the neighbouring bases.
 local function add_walls(data_collector)
     -- Get 20x20 area around the collector
     local area = get_search_area(data_collector)
     -- If there are over 20 walls, don't add more
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "wall" } > 20 then
+    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "wall", force = "enemy" } > 20 then
         return
     end
 
-    base_gen.create_enemy_base(area)
+    base_gen.build_enemy_wall(area, data_collector.position)
 end
 
 local hyphen_to_underscore = config.hyphen_to_underscore
@@ -69,12 +65,16 @@ local function add_turrets(data_collector)
     end
 
     local turret_type = turret_types[math.random(1, #turret_types)]
-    -- Check if this turret type is already present with > 3
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = turret_type } > 3 then
+    local present = data_collector.surface.count_entities_filtered {
+        area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS),
+        name = base_gen.get_enemy_variant(turret_type),
+        force = "enemy"
+    }
+    if present >= config.MAX_TURRETS_PER_KIND then
         return
     end
 
-    local powered = base_gen.place_turrets(data_collector.position, turret_type)
+    local powered = base_gen.place_turrets(data_collector.position, turret_type, config.MAX_TURRETS_PER_KIND - present)
     base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), powered)
 end
 
@@ -82,11 +82,20 @@ local function fill_turrets(data_collector)
     local area = get_search_area_size(data_collector, config.TURRET_FILL_RADIUS)
     local turret_types = config.TURRET_TYPES
     for _, turret_type in pairs(turret_types) do
-        for _, turret in pairs(data_collector.surface.find_entities_filtered { area = area, type = base_gen.get_enemy_variant(turret_type), force = "enemy" }) do
+        for _, turret in pairs(data_collector.surface.find_entities_filtered { area = area, name = base_gen.get_enemy_variant(turret_type), force = "enemy" }) do
             if turret.valid then
-                local ammo = base_gen.get_corresponding_ammo(turret_type)
-                if ammo and ammo ~= "N_A" then
-                    turret.insert({ name = ammo, count = prototypes.item[ammo].stack_size, quality = base_gen.select_random_quality() })
+                local inventory = turret.get_inventory(defines.inventory.turret_ammo)
+                local slot = inventory and inventory[1]
+                -- A turret accepts only the ammo and quality it already holds
+                if slot and slot.valid_for_read then
+                    if not base_gen.is_blocked_ammo(slot.name) then
+                        turret.insert({ name = slot.name, count = base_gen.get_ammo_count(turret_type, slot.name), quality = slot.quality })
+                    end
+                elseif inventory then
+                    local ammo = base_gen.get_corresponding_ammo(turret_type)
+                    if ammo and ammo ~= "N_A" then
+                        turret.insert({ name = ammo, count = base_gen.get_ammo_count(turret_type, ammo), quality = base_gen.select_random_quality() })
+                    end
                 end
 
                 if turret_type == "flamethrower-turret" then
@@ -132,7 +141,7 @@ local function add_land_mines(data_collector)
     end
 
     -- Check if there are already land mines in the area
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "land-mine" } > 5 then
+    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "land-mine", force = "enemy" } > 5 then
         return
     end
 
@@ -147,7 +156,7 @@ local function add_solar(data_collector)
     end
 
     -- Check if there are already solar panels in the area
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "solar-panel" } > 5 then
+    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "solar-panel", force = "enemy" } > 5 then
         return
     end
 
@@ -164,7 +173,7 @@ local function add_roboport(data_collector)
     end
 
     -- Check if there are already roboports in the area
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "roboport" } > 5 then
+    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "roboport", force = "enemy" } > 5 then
         return
     end
 
@@ -195,7 +204,8 @@ local function upgrade_quality(data_collector)
     local entities = data_collector.surface.find_entities_filtered { area = area, force = "enemy" }
 
     local valid_entities = {"gun-turret", base_gen.get_enemy_variant("laser-turret"), "rocket-turret", base_gen.get_enemy_variant("railgun-turret"),
-        base_gen.get_enemy_variant("tesla-turret"), "combat-roboport", base_gen.get_enemy_variant("flamethrower-turret"), "artillery-turret", "roboport", "solar-panel", 
+        base_gen.get_enemy_variant("tesla-turret"), "combat-roboport", base_gen.get_enemy_variant("flamethrower-turret"), "artillery-turret", "roboport", "solar-panel",
+        "castra-enemy-roboport", "castra-enemy-solar-panel",
         "accumulator", "land-mine", "data-collector", "stone-wall", "carbon-fiber-wall" }
 
     for _, entity in pairs(entities) do
@@ -215,14 +225,102 @@ local function upgrade_quality(data_collector)
             local position = entity.position
             local direction = entity.direction
             local orientation = entity.orientation
-            surface.create_entity { name = entity_name, position = position, force = "enemy", quality = random_quality, raise_built = true, direction = direction, orientation = orientation }
+            -- Fast replace keeps the contents and is the only way to replace a wall in place. It raises no destroy event,
+            -- and storage tracks data collectors and combat roboports by entity, so those two are replaced by hand
+            local replacement = surface.create_entity {
+                name = entity_name,
+                position = position,
+                force = "enemy",
+                quality = random_quality,
+                raise_built = true,
+                direction = direction,
+                orientation = orientation,
+                spill = false,
+                fast_replace = entity_name ~= "data-collector" and entity_name ~= "combat-roboport"
+            }
+            if not replacement or not replacement.valid then
+                goto continue
+            end
 
-            -- raise_destroy fires script_raised_destroy so the storage cleanup handler
-            -- removes the stale reference from storage.castra.dataCollectors
-            entity.destroy({raise_destroy = true})
+            if entity_name == base_gen.get_enemy_variant("flamethrower-turret") then
+                replacement.insert_fluid { name = "light-oil", amount = 1000 }
+            end
+
+            if entity.valid and (entity_name == "combat-roboport" or entity_name == "data-collector") then
+                if entity_name == "combat-roboport" then
+                    local old_inventory = entity.get_inventory(defines.inventory.chest)
+                    local new_inventory = replacement.get_inventory(defines.inventory.chest)
+                    if old_inventory and new_inventory and old_inventory[1].valid_for_read then
+                        new_inventory[1].transfer_stack(old_inventory[1])
+                    end
+                elseif entity_name == "data-collector" then
+                    storage.castra = storage.castra or {}
+                    storage.castra.dataCollectorsPollution = storage.castra.dataCollectorsPollution or {}
+                    storage.castra.dataCollectorsPollution[replacement.unit_number] = storage.castra.dataCollectorsPollution[entity.unit_number]
+                end
+
+                -- raise_destroy fires script_raised_destroy so the storage cleanup handler
+                -- removes the stale reference from storage.castra.dataCollectors
+                entity.destroy({ raise_destroy = true })
+            end
         end
         ::continue::
     end
+end
+
+-- A turret is in excess when no data collector has it among its closest MAX_TURRETS_PER_KIND of that kind, so
+-- bases that share ground keep their own turrets and the result does not depend on the order of the collectors
+local function find_excess_turrets()
+    local found = {}
+    local found_unit_numbers = {}
+    local kept = {}
+    local data_collectors = (storage.castra and storage.castra.dataCollectors) or {}
+
+    for _, data_collector in ipairs(data_collectors) do
+        if data_collector.valid and data_collector.force.name == "enemy" then
+            local collector_position = data_collector.position
+            local area = get_search_area_size({ position = collector_position }, config.BASE_CHECK_RADIUS)
+            for _, turret_type in ipairs(config.TURRET_TYPES) do
+                local turrets = data_collector.surface.find_entities_filtered {
+                    area = area,
+                    name = base_gen.get_enemy_variant(turret_type),
+                    force = "enemy"
+                }
+                local entries = {}
+                for _, turret in ipairs(turrets) do
+                    if turret.valid then
+                        local unit_number = turret.unit_number
+                        local x = turret.position.x - collector_position.x
+                        local y = turret.position.y - collector_position.y
+                        table.insert(entries, { entity = turret, unit_number = unit_number, distance = x * x + y * y })
+                        if not found_unit_numbers[unit_number] then
+                            found_unit_numbers[unit_number] = true
+                            table.insert(found, turret)
+                        end
+                    end
+                end
+                if #entries > config.MAX_TURRETS_PER_KIND then
+                    table.sort(entries, function(first, second)
+                        if first.distance == second.distance then
+                            return first.unit_number < second.unit_number
+                        end
+                        return first.distance < second.distance
+                    end)
+                end
+                for index = 1, math.min(config.MAX_TURRETS_PER_KIND, #entries) do
+                    kept[entries[index].unit_number] = true
+                end
+            end
+        end
+    end
+
+    local excess_turrets = {}
+    for _, turret in ipairs(found) do
+        if not kept[turret.unit_number] then
+            table.insert(excess_turrets, turret)
+        end
+    end
+    return excess_turrets
 end
 
 return {
@@ -233,5 +331,6 @@ return {
     add_land_mines = add_land_mines,
     add_solar = add_solar,
     add_roboport = add_roboport,
-    upgrade_quality = upgrade_quality
+    upgrade_quality = upgrade_quality,
+    find_excess_turrets = find_excess_turrets
 }

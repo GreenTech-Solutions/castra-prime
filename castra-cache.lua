@@ -249,6 +249,18 @@ local function update_castra_enemy_data()
     storage.castra.enemy = enemy_storage
 end
 
+local function restore_enemy_technologies()
+    for _, capability in ipairs(enemy_capabilities) do
+        if capability.disabled_setting and capability.tech_name then
+            local setting = settings.startup[capability.disabled_setting]
+            local tech = game.forces["enemy"].technologies[capability.tech_name]
+            if setting and not setting.value and tech and not tech.enabled and tech.prototype.enabled then
+                tech.enabled = true
+            end
+        end
+    end
+end
+
 local function build_cache_if_needed()
     if not storage.castra or not storage.castra.enemy or (not storage.castra.enemy.gun_turret and has_castra_researched_item("gun-turret")) then
         update_castra_enemy_data()
@@ -288,6 +300,7 @@ end
 
 return {
     update_castra_enemy_data = update_castra_enemy_data,
+    restore_enemy_technologies = restore_enemy_technologies,
     has_castra_researched_item = has_castra_researched_item,
     build_cache_if_needed = build_cache_if_needed,
     castra_exists = castra_exists,

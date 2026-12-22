@@ -126,8 +126,16 @@ function on_data_collector_item_spawned(event)
 
     -- Spawn item on the ground with the suffix
     local item_name = string.gsub(event.entity.name, "data%-collector%-", "")
-    local created = event.entity.surface.spill_item_stack { position = event.spawner.position,
-        stack = { name = item_name, count = 1, quality = quality }, allow_belts = true, force = "player", max_radius = 5, use_start_position_on_failure = false }
+    local position = event.spawner.position
+    local stack = { name = item_name, count = 1, quality = quality }
+    local force = "player"
+    local created = event.entity.surface.spill_item_stack { position = position,
+        stack = stack, allow_belts = true, force = force, max_radius = 5, use_start_position_on_failure = false }
+    if (not created or #created == 0) and item_name == "castra-data" then
+        -- The other loot never spoils and can fill the ground around the collector for good
+        created = event.entity.surface.spill_item_stack { position = position,
+            stack = stack, allow_belts = false, force = force, max_radius = 10, use_start_position_on_failure = false }
+    end
     if not created or #created == 0 then
         event.entity.destroy()
         return
@@ -1244,6 +1252,7 @@ script.on_configuration_changed(function()
     -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
     -- magazines after its realistic weapons are turned off
     if storage.castra and storage.castra.enemy then
+        item_cache.restore_enemy_technologies()
         item_cache.update_castra_enemy_data()
     end
 
@@ -1440,4 +1449,47 @@ commands.add_command("castra-debug", "Print Castra Prime debug info", function(e
     player.print(serpent.block(storage.castra.enemy))
     player.print("Data collectors tracked: " .. #(storage.castra.dataCollectors or {}))
     player.print("Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
+end)
+
+commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help" }, function(event)
+    local player = event.player_index and game.players[event.player_index]
+    ---@param message LocalisedString
+    local function print_message(message)
+        if player then
+            player.print(message)
+        else
+            localised_print(message)
+            rcon.print(message)
+        end
+    end
+
+    if player and not player.admin then
+        print_message({ "castra-message.trim-turrets-admin" })
+        return
+    end
+    if not item_cache.castra_exists() then
+        print_message({ "castra-message.trim-turrets-none" })
+        return
+    end
+
+    local excess_turrets = base_upgrades.find_excess_turrets()
+    if #excess_turrets == 0 then
+        print_message({ "castra-message.trim-turrets-none" })
+        return
+    end
+
+    local parameter = event.parameter or ""
+    parameter = string.gsub(parameter, "^%s*(.-)%s*$", "%1")
+    if parameter ~= "confirm" then
+        print_message({ "castra-message.trim-turrets-count", #excess_turrets })
+        return
+    end
+
+    local removed = 0
+    for _, turret in ipairs(excess_turrets) do
+        if turret.valid and turret.destroy({ raise_destroy = true }) then
+            removed = removed + 1
+        end
+    end
+    print_message({ "castra-message.trim-turrets-done", removed })
 end)
