@@ -1,4 +1,26 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.12.0
+Date: 2026-12-23
+  Info:
+    - The Castra briefing advises capturing data collectors instead of destroying them
+    - Messages about enemy research are hidden unless you turn them on in the map settings
+  Features:
+    - New map setting with a list of technologies the enemy can't research
+    - /castra-remove-banned lets admins remove enemy artillery turrets and land mines that are blocked
+    - Turning off "Castra Gates Late-Game Progression" keeps the cost of Space Age research and recipes
+    - Jammer radars and combat roboports show their range while you place them
+  Bugfixes:
+    - The enemy no longer spends time researching artillery or land mines that you have blocked
+    - The mod loads without the Quality mod
+    - With modules-t4, recycling a tier 4 speed module returns millerite, the ingredient its recipe uses
+    - Messages about enemy research can be translated and are available in Russian
+    - /castra-research-status shows the levels of numbered technologies such as physical projectile damage
+    - Castra tanks no longer destroy rails and belts that are in their way
+    - Castra tanks do not attack first in Peaceful mode
+    - Combat roboports no longer repeat their opening sound all the time
+    - The Forge is drawn in the middle of its tiles
+    - Castra productivity technologies have their own icons
+---------------------------------------------------------------------------------------------------
 Version: 0.11.0
 Date: 2026-12-22
   Features:
