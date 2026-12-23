@@ -1,4 +1,25 @@
-﻿local castra_icons = util.technology_icon_constant_planet("__castra-prime-assets__/graphics/icons/technology-castra.png")
+﻿---@param main string
+---@param second string
+---@param third string?
+local function productivity_icons(main, second, third)
+    local icons
+    if third then
+        icons = {
+            { icon = second, icon_size = 64, scale = 0.9, shift = { -31, -31 } },
+            { icon = third, icon_size = 64, scale = 0.9, shift = { 31, -31 } },
+            { icon = main, icon_size = 64, scale = 1.25, shift = { -11, 13 } }
+        }
+    else
+        icons = {
+            { icon = second, icon_size = 64, scale = 0.95, shift = { 25, -26 } },
+            { icon = main, icon_size = 64, scale = 1.35, shift = { -14, 5 } }
+        }
+    end
+    table.insert(icons, util.technology_icon_constant_productivity(main)[2])
+    return icons
+end
+
+local castra_icons = util.technology_icon_constant_planet("__castra-prime-assets__/graphics/icons/technology-castra.png")
 castra_icons[1].scale = 0.43
 table.insert(castra_icons, 1, { icon = "__castra-prime__/graphics/icons/planet-shadow.png", icon_size = 256, scale = 0.5 })
 
@@ -424,7 +445,9 @@ data:extend(
     {
       type = "technology",
       name = "engine-productivity",
-      icons = util.technology_icon_constant_productivity("__base__/graphics/technology/engine.png"),
+      icons = productivity_icons(
+        "__base__/graphics/icons/engine-unit.png",
+        "__base__/graphics/icons/electric-engine-unit.png"),
       effects =
       {
         {
@@ -464,7 +487,10 @@ data:extend(
     {
       type = "technology",
       name = "physical-ammo-productivity",
-      icons = util.technology_icon_constant_productivity("__base__/graphics/technology/military.png"),
+      icons = productivity_icons(
+        "__base__/graphics/icons/piercing-rounds-magazine.png",
+        "__base__/graphics/icons/cannon-shell.png",
+        "__base__/graphics/icons/piercing-shotgun-shell.png"),
       effects =
       {
         {
@@ -547,7 +573,10 @@ data:extend(
     {
       type = "technology",
       name = "explosive-ammo-productivity",
-      icons = util.technology_icon_constant_productivity("__base__/graphics/technology/rocketry.png"),
+      icons = productivity_icons(
+        "__base__/graphics/icons/explosive-rocket.png",
+        "__base__/graphics/icons/grenade.png",
+        "__base__/graphics/icons/land-mine.png"),
       effects =
       {
         {
@@ -624,7 +653,10 @@ data:extend(
     {
       type = "technology",
       name = "special-ammo-productivity",
-      icons = util.technology_icon_constant_productivity("__base__/graphics/technology/flammables.png"),
+      icons = productivity_icons(
+        "__base__/graphics/icons/flamethrower-ammo.png",
+        "__space-age__/graphics/icons/tesla-ammo.png",
+        "__base__/graphics/icons/poison-capsule.png"),
       effects =
       {
         {

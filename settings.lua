@@ -31,9 +31,9 @@ data:extend({
     },
     {
         type = "bool-setting",
-        name = "castra-prime-suppress-research-msg",
+        name = "castra-prime-hide-research-msg",
         setting_type = "runtime-global",
-        default_value = false,
+        default_value = true,
         order = "b"
     },
     {
@@ -44,6 +44,15 @@ data:extend({
         minimum_value = 0.01,
         maximum_value = 100.0,
         order = "c"
+    },
+    {
+        type = "string-setting",
+        name = "castra-prime-banned-technologies",
+        setting_type = "runtime-global",
+        default_value = "",
+        allow_blank = true,
+        auto_trim = true,
+        order = "d"
     },
     {
         type = "bool-setting",

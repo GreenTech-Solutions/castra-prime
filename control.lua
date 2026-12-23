@@ -210,6 +210,25 @@ local function find_nearby_data_collector(position, range)
     return nil
 end
 
+---@param surface LuaSurface
+local function tank_distraction(surface)
+    -- Distracted by any entity, tanks would shoot rails and belts on their way. by_enemy makes them attack on peaceful maps too
+    if surface.peaceful_mode then
+        return defines.distraction.by_damage
+    end
+    return defines.distraction.by_enemy
+end
+
+---@param surface LuaSurface
+local function wander_command(surface)
+    local command = { type = defines.command.wander, distraction = tank_distraction(surface) }
+    -- A tank attacks what is near when its order ends, so on peaceful maps the order has no end
+    if not surface.peaceful_mode then
+        command.ticks_to_wait = math.random(600, 5000)
+    end
+    return command
+end
+
 function give_tank_random_command(tank, selection)
     -- 80% to wander
     -- 5% to make a new base
@@ -224,7 +243,7 @@ function give_tank_random_command(tank, selection)
     local randSelection = selection or math.random()
     if randSelection < 0.80 then
         -- Wander
-        tank.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command(wander_command(tank.surface))
         return
     elseif randSelection < 0.85 then
         -- Expansion
@@ -235,13 +254,17 @@ function give_tank_random_command(tank, selection)
             base_gen.create_enemy_base(area)
         end
         -- Wander again
-        tank.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+        tank.commandable.set_command(wander_command(tank.surface))
+    elseif tank.surface.peaceful_mode then
+        -- Peaceful mode: only wander. An order to go to a collector can fail, and a tank without an order attacks what is near
+        tank.commandable.set_command(wander_command(tank.surface))
+        return
     elseif randSelection < 0.95 then
         -- Pick a random data collector to go to from storage
         if storage.castra and storage.castra.dataCollectors and #storage.castra.dataCollectors > 0 then
             local dataCollector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
             if dataCollector.valid then
-                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, distraction = defines.distraction.by_anything }
+                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, distraction = tank_distraction(tank.surface) }
                 return
             end
         end
@@ -251,7 +274,7 @@ function give_tank_random_command(tank, selection)
         local entities = tank.surface.find_entities_filtered { force = playerForce, area = { { tank.position.x - 100, tank.position.y - 100 }, { tank.position.x + 100, tank.position.y + 100 } } }
         for _, entity in pairs(entities) do
             if entity.valid and entity.is_military_target then
-                tank.commandable.set_command { type = defines.command.attack_area, destination = entity.position, radius = 8, distraction = defines.distraction.by_anything }
+                tank.commandable.set_command { type = defines.command.attack_area, destination = entity.position, radius = 8, distraction = tank_distraction(tank.surface) }
                 return
             end
         end
@@ -259,13 +282,13 @@ function give_tank_random_command(tank, selection)
         -- Find the nearest player entity
         local closest = tank.surface.find_nearest_enemy { position = tank.position, force = tank.force, max_distance = 500 }
         if closest then
-            tank.commandable.set_command { type = defines.command.attack_area, destination = closest.position, radius = 8, distraction = defines.distraction.by_anything }
+            tank.commandable.set_command { type = defines.command.attack_area, destination = closest.position, radius = 8, distraction = tank_distraction(tank.surface) }
             return
         end
     end
 
     -- Default to wander
-    tank.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+    tank.commandable.set_command(wander_command(tank.surface))
 end
 
 -- on_entity_spawned for deleting data-collector-<item> when it spawns and dropping its loot
@@ -301,11 +324,11 @@ script.on_event(defines.events.on_build_base_arrived, function(event)
         group.destroy()
         for _, unit in pairs(members) do
             if unit.valid and unit.commandable then
-                unit.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+                unit.commandable.set_command(wander_command(unit.surface))
             end
         end
     elseif event.unit and event.unit.valid and event.unit.surface.name == "castra" and event.unit.commandable then
-        event.unit.commandable.set_command { type = defines.command.wander, distraction = defines.distraction.by_anything, ticks_to_wait = math.random(600, 5000) }
+        event.unit.commandable.set_command(wander_command(event.unit.surface))
     end
 end)
 
@@ -380,6 +403,11 @@ local function unlock_research_up_to(technology_name)
     end
 end
 
+---@param technology LuaTechnology
+local function technology_tag(technology)
+    return "[technology=" .. technology.name .. ",level=" .. technology.level .. "]"
+end
+
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
@@ -411,9 +439,8 @@ local function update_castra_research_progress(event)
         if current_research_units > 0 then
             local progress = enemy_force.research_progress * current_research_units + research_speed
             if progress / current_research_units >= 1 then
-                if not settings.global["castra-prime-suppress-research-msg"].value then
-                    game.forces["player"].print("Castra enemies have completed [technology=" ..
-                        enemy_force.current_research.name .. ",level=" .. enemy_force.current_research.level .. "]")
+                if not settings.global["castra-prime-hide-research-msg"].value then
+                    game.forces["player"].print { "castra-message.research-completed", technology_tag(enemy_force.current_research) }
                 end
                     enemy_force.current_research.researched = true
                 -- Infinite techs will not be cleared so we need to manually clear the progress
@@ -527,9 +554,8 @@ local function update_castra_research_progress(event)
             if storage.castra.trigger_research and not completed_tech then
                 local progress = nextResearch.saved_progress * 10 + research_speed
                 if progress >= 10 then
-                    if not settings.global["castra-prime-suppress-research-msg"].value then
-                        game.forces["player"].print("Castra enemies have completed [technology=" ..
-                            nextResearch.name .. ",level=" .. nextResearch.level .. "]")
+                    if not settings.global["castra-prime-hide-research-msg"].value then
+                        game.forces["player"].print { "castra-message.research-completed", technology_tag(nextResearch) }
                     end
                     nextResearch.researched = true
                     item_cache.update_castra_enemy_data()
@@ -544,9 +570,8 @@ local function update_castra_research_progress(event)
                     game.forces["player"].technologies and
                     game.forces["player"].technologies["castra-enemy-research"] and
                     game.forces["player"].technologies["castra-enemy-research"].researched then
-                    if not settings.global["castra-prime-suppress-research-msg"].value then
-                        game.forces["player"].print("Castra enemies have started [technology=" ..
-                            nextResearch.name .. ",level=" .. nextResearch.level .. "]")
+                    if not settings.global["castra-prime-hide-research-msg"].value then
+                        game.forces["player"].print { "castra-message.research-started", technology_tag(nextResearch) }
                     end
                 end
             end
@@ -953,8 +978,10 @@ local function jammer_updates(event)
 
         -- Convert 1 data collector to jammed-data-collector
         if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
-            for _, dataCollector in pairs(storage.castra.dataCollectors) do
-                if dataCollector.valid then
+            -- destroyed_event removes the captured collector from this list
+            for i = #storage.castra.dataCollectors, 1, -1 do
+                local dataCollector = storage.castra.dataCollectors[i]
+                if dataCollector and dataCollector.valid then
                     -- If there is a jammer radar with power nearby, convert it
                     local jammers = storage.castra.data_collectors_jammers[dataCollector.unit_number] or {}
                     for _, jammer in pairs(jammers) do
@@ -974,7 +1001,7 @@ local function jammer_updates(event)
                             if captured_collector and captured_collector.valid then
                                 storage.castra.player_collector_positions[position_key] = nil
                                 storage.castra.capture_failures[dataCollector.unit_number] = nil
-                                dataCollector.destroy()
+                                dataCollector.destroy({ raise_destroy = true })
                             elseif not storage.castra.capture_failures[dataCollector.unit_number] then
                                 storage.castra.capture_failures[dataCollector.unit_number] = true
                                 log(string.format(
@@ -1256,6 +1283,28 @@ script.on_configuration_changed(function()
         item_cache.update_castra_enemy_data()
     end
 
+    -- Ranges are part of the prototypes now, a rectangle that the script drew earlier would stay on the map for good
+    if storage.castra and storage.castra.rendering_range_players then
+        for _, rectangle in pairs(storage.castra.rendering_range_players) do
+            if rectangle.valid then
+                rectangle.destroy()
+            end
+        end
+        storage.castra.rendering_range_players = nil
+    end
+
+    -- A saved order keeps its old distraction. Tanks in a group are left alone, the group gets them a new order when
+    -- it arrives to build
+    local surface = game.surfaces["castra"]
+    if surface and storage.castra and not storage.castra.tank_orders_reset then
+        for _, tank in pairs(surface.find_entities_filtered { name = "castra-enemy-tank", force = "enemy" }) do
+            if tank.valid and tank.commandable and not tank.commandable.parent_group then
+                tank.commandable.set_command(wander_command(surface))
+            end
+        end
+        storage.castra.tank_orders_reset = true
+    end
+
     local has_k2_buildings = false
     for name in pairs(k2_parts) do
         if prototypes.entity[name] then
@@ -1281,13 +1330,30 @@ script.on_event(defines.events.on_tick, function(event)
     jammer_updates(event)
 end)
 
+script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+    if event.setting ~= "castra-prime-banned-technologies" then
+        return
+    end
+
+    item_cache.update_castra_enemy_data()
+
+    local _, unknown_names, protected_names = item_cache.read_banned_list()
+    local recipient = event.player_index and game.players[event.player_index] or game
+    if #unknown_names > 0 then
+        recipient.print({ "castra-message.banned-unknown", table.concat(unknown_names, ", ") })
+    end
+    if #protected_names > 0 then
+        recipient.print({ "castra-message.banned-protected", table.concat(protected_names, ", ") })
+    end
+end)
+
 script.on_event(defines.events.on_lua_shortcut, function(event)
     -- Send the player a message an update on the enemy research progress
     if event.prototype_name == "castra-enemy-research" then
         local player = game.players[event.player_index]
         local surface = game.surfaces["castra"]
         if not item_cache.castra_exists() then
-            player.print("Castra is not available.")
+            player.print { "castra-message.castra-unavailable" }
             return
         end
 
@@ -1301,7 +1367,7 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
             end
         end
         if not hasRadar then
-            player.print("You need a powered radar on Castra to get an update on enemy research progress.")
+            player.print { "castra-message.research-needs-radar" }
             return
         end
 
@@ -1310,70 +1376,15 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
         local current_research_progress = 0
         if enemy_force.current_research then
             current_research_progress = math.floor(enemy_force.research_progress * 10000) / 100
-            player.print("Currently researching: [technology=" ..
-                enemy_force.current_research.name ..
-                ",level=" ..
-                enemy_force.current_research.level ..
-                "] " .. current_research_progress .. "% at " .. research_speed .. "/m")
+            player.print { "castra-message.research-current", technology_tag(enemy_force.current_research),
+                current_research_progress, research_speed }
         elseif storage.castra and storage.castra.trigger_research
             and enemy_force.technologies[storage.castra.trigger_research] then
             local trigger_technology = enemy_force.technologies[storage.castra.trigger_research]
-            player.print("Currently researching: [technology=" ..
-                trigger_technology.name .. ",level=" .. trigger_technology.level .. "]")
+            player.print { "castra-message.research-current-trigger", technology_tag(trigger_technology) }
         else
-            player.print("Curre researching nothing, or a trigger technology.")
+            player.print { "castra-message.research-none" }
         end
-    end
-end)
-
-local function draw_rect_range(player, center, surface, range, color)
-    -- Round to nearest 0.5
-    local x = math.floor(center.x * 2 + 0.5) / 2
-    local y = math.floor(center.y * 2 + 0.5) / 2
-
-    local rectangle = rendering.draw_rectangle {
-        color = color,
-        filled = true,
-        left_top = { x = x - range, y = y - range },
-        right_bottom = { x = x + range, y = y + range },
-        surface = surface,
-        players = { player },
-        draw_on_ground = true
-    }
-    storage.castra = storage.castra or {}
-    storage.castra.rendering_range_players = storage.castra.rendering_range_players or {}
-    storage.castra.rendering_range_players[player.index] = rectangle
-end
-
-local function clear_rect_range_render(player)
-    if storage.castra and storage.castra.rendering_range_players and storage.castra.rendering_range_players[player.index] then
-        storage.castra.rendering_range_players[player.index].destroy()
-        storage.castra.rendering_range_players[player.index] = nil
-    end
-end
-
--- Draw combat roboport/jamming range when a roboport entity is selected
-script.on_event(defines.events.on_selected_entity_changed, function(event)
-    local player = game.players[event.player_index]
-    if not player then
-        return
-    end
-
-    clear_rect_range_render(player)
-
-    local entity = player.selected
-    if not entity then
-        return
-    end
-
-    if entity.name == "combat-roboport" and entity.force == player.force then
-        local range = get_combat_roboport_range(entity.quality)
-        local color = { r = 1, g = 0, b = 0, a = 0.1 }
-        draw_rect_range(player, entity.position, entity.surface, range, color)
-    elseif entity.name == "jammer-radar" and entity.force == player.force and entity.surface.name == "castra" then
-        local range = get_jamming_range(entity.quality)
-        local color = { r = 0.5, g = 0, b = 0.5, a = 0.7 }
-        draw_rect_range(player, entity.position, entity.surface, range, color)
     end
 end)
 
@@ -1403,6 +1414,31 @@ commands.add_command("castra-spawn-base", "[DEBUG] Spawn an enemy base at your p
     player.print("Spawned enemy base with power at current position.")
 end)
 
+---@param force LuaForce
+---@param name string
+local function get_research_line_level(force, name)
+    local highest_level = nil
+    for technology_name, technology in pairs(force.technologies) do
+        local matches_name = technology_name == name
+        if not matches_name and string.sub(technology_name, 1, #name + 1) == name .. "-" then
+            matches_name = string.match(string.sub(technology_name, #name + 2), "^%d+$") ~= nil
+        end
+
+        if matches_name then
+            local level = 0
+            if technology.researched then
+                level = technology.level
+            elseif technology.level > technology.prototype.level then
+                level = technology.level - 1
+            end
+            if highest_level == nil or level > highest_level then
+                highest_level = level
+            end
+        end
+    end
+    return highest_level
+end
+
 -- Usage: /castra-research-status (admin only)
 commands.add_command("castra-research-status", "[DEBUG] Show enemy military research levels", function(event)
     local player = game.players[event.player_index]
@@ -1415,7 +1451,7 @@ commands.add_command("castra-research-status", "[DEBUG] Show enemy military rese
         { name = "physical-projectile-damage", label = "Gun turret damage" },
         { name = "stronger-explosives",        label = "Explosives damage (rockets/artillery shells)" },
         { name = "laser-weapons-damage",       label = "Laser damage" },
-        { name = "tesla-weapons-damage",       label = "Tesla damage" },
+        { name = "electric-weapons-damage",    label = "Tesla damage" },
         { name = "refined-flammables",         label = "Flamethrower damage" },
         { name = "railgun-damage",             label = "Railgun damage" },
         { name = "artillery-shell-range",      label = "Artillery range" },
@@ -1423,9 +1459,8 @@ commands.add_command("castra-research-status", "[DEBUG] Show enemy military rese
     }
     local lines = {"[SIMULAC] Military research levels:"}
     for _, entry in ipairs(entries) do
-        local tech = force.technologies[entry.name]
-        if tech then
-            local level = tech.researched and (tech.level - 1) or 0
+        local level = get_research_line_level(force, entry.name)
+        if level ~= nil then
             table.insert(lines, string.format("  %s: Lv %d", entry.label, level))
         else
             table.insert(lines, string.format("  %s: (not in this modset)", entry.label))
@@ -1451,37 +1486,39 @@ commands.add_command("castra-debug", "Print Castra Prime debug info", function(e
     player.print("Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
 end)
 
+---@param player LuaPlayer?
+---@param message LocalisedString
+local function print_command_result(player, message)
+    if player then
+        player.print(message)
+    else
+        localised_print(message)
+        rcon.print(message)
+    end
+end
+
 commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help" }, function(event)
     local player = event.player_index and game.players[event.player_index]
-    ---@param message LocalisedString
-    local function print_message(message)
-        if player then
-            player.print(message)
-        else
-            localised_print(message)
-            rcon.print(message)
-        end
-    end
 
     if player and not player.admin then
-        print_message({ "castra-message.trim-turrets-admin" })
+        print_command_result(player, { "castra-message.trim-turrets-admin" })
         return
     end
     if not item_cache.castra_exists() then
-        print_message({ "castra-message.trim-turrets-none" })
+        print_command_result(player, { "castra-message.trim-turrets-none" })
         return
     end
 
     local excess_turrets = base_upgrades.find_excess_turrets()
     if #excess_turrets == 0 then
-        print_message({ "castra-message.trim-turrets-none" })
+        print_command_result(player, { "castra-message.trim-turrets-none" })
         return
     end
 
     local parameter = event.parameter or ""
     parameter = string.gsub(parameter, "^%s*(.-)%s*$", "%1")
     if parameter ~= "confirm" then
-        print_message({ "castra-message.trim-turrets-count", #excess_turrets })
+        print_command_result(player, { "castra-message.trim-turrets-count", #excess_turrets })
         return
     end
 
@@ -1491,5 +1528,50 @@ commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help"
             removed = removed + 1
         end
     end
-    print_message({ "castra-message.trim-turrets-done", removed })
+    print_command_result(player, { "castra-message.trim-turrets-done", removed })
+end)
+
+commands.add_command("castra-remove-banned", { "castra-message.remove-banned-help" }, function(event)
+    local player = event.player_index and game.players[event.player_index]
+
+    if player and not player.admin then
+        print_command_result(player, { "castra-message.trim-turrets-admin" })
+        return
+    end
+
+    local banned_types = {}
+    if item_cache.is_technology_banned("artillery") then
+        table.insert(banned_types, "artillery-turret")
+    end
+    if item_cache.is_technology_banned("land-mine") then
+        table.insert(banned_types, "land-mine")
+    end
+    if #banned_types == 0 then
+        print_command_result(player, { "castra-message.remove-banned-nothing-banned" })
+        return
+    end
+
+    local surface = game.surfaces["castra"]
+    local entities = surface and surface.find_entities_filtered({ type = banned_types, force = "enemy" }) or {}
+    if #entities == 0 then
+        print_command_result(player, { "castra-message.remove-banned-none" })
+        return
+    end
+
+    local parameter = event.parameter or ""
+    parameter = string.gsub(parameter, "^%s*(.-)%s*$", "%1")
+    local confirmed = parameter == "confirm"
+
+    local counts = { ["artillery-turret"] = 0, ["land-mine"] = 0 }
+    for _, entity in ipairs(entities) do
+        if entity.valid then
+            local entity_type = entity.type
+            if not confirmed or entity.destroy({ raise_destroy = true }) then
+                counts[entity_type] = counts[entity_type] + 1
+            end
+        end
+    end
+
+    local key = confirmed and "castra-message.remove-banned-done" or "castra-message.remove-banned-count"
+    print_command_result(player, { key, counts["artillery-turret"], counts["land-mine"] })
 end)

@@ -10,7 +10,7 @@ You can reach Castra from Vulcanus or Gleba. This is a fork of [Castra](https://
 
 If you install through the game, Factorio also downloads Castra Prime Assets for the graphics.
 
-Back up your save if you're adding the mod to a game in progress. Castra Prime adds battlefield science to some Space Age research, including railguns, so you'll need the planet for technologies you could reach without it before.
+Back up your save if you're adding the mod to a game in progress. By default, Castra Prime adds battlefield science to some Space Age research, including railguns, so you'll need the planet for technologies you could reach without it before.
 
 ## How it plays
 
@@ -20,15 +20,17 @@ Smelt millerite into nickel plates, mine gunpowder and tap hydrogen sulfide vent
 
 Pick up battlefield data packets around active collectors and get them to your Forge before they spoil. On Castra, you combine the packets with tanks and uranium rounds to make battlefield science packs.
 
-You need that science for railguns and their damage upgrades, Refined flammables and Follower robot count. Personal battery MK3 takes battlefield and cryogenic science, and its recipe uses lithium batteries in place of supercapacitors. By default, the atomic bomb and promethium science also need Castra. The packs open new gear too, such as the combat roboport, and repeatable productivity research for engines and ammo.
+By default, you need that science for railguns and their damage upgrades, Refined flammables, Follower robot count, Personal battery MK3, promethium science and the atomic bomb. The packs open new gear too, such as the combat roboport, and repeatable productivity research for engines and ammo.
 
-Even in Peaceful mode, collectors drop items. They can also spawn tanks once the enemy researches them. Roaming tanks can start new bases away from existing collectors. Later, you can take over a collector with a powered jammer radar of at least the same quality. A jammed collector can produce packets for you. Without a powered jammer radar in range, it runs out of fuel and starts to lose health. When it breaks down, an enemy collector appears in its place.
+In Peaceful mode, collectors still drop items. They also spawn tanks once the enemy researches them, but the tanks don't attack first. With the "No enemies" map option, collectors drop no battlefield data packets, so you can't make the science. Roaming tanks can start new bases away from existing collectors. Later, you can take over a collector with a powered jammer radar of at least the same quality. Capture collectors instead of destroying them if you want a steady supply of packets. A jammed collector can produce packets for you. Without a powered jammer radar in range, it runs out of fuel and starts to lose health. When it breaks down, an enemy collector appears in its place.
 
 ## Settings
 
-Turn off "Castra Gates Late-Game Progression" to unlock promethium science without Castra. Railgun research still requires battlefield science. "Nauvis Nuclear Weapons" lets you research the atomic bomb without battlefield science.
+Turn off "Castra Gates Late-Game Progression" to keep the cost of Space Age research and recipes and make Castra optional. The atomic bomb has its own setting, "Nauvis Nuclear Weapons".
 
-To make the enemy easier or harder, change "Enemy Research Rate Multiplier", which also works during a game. You can keep artillery, land mines or nuclear ammo out of enemy bases, each with its own setting. They don't remove what the enemy has already built or loaded. "Reduce enemy base toughness by 50%." weakens enemy data collectors.
+To make the enemy easier or harder, change "Enemy Research Rate Multiplier", which also works during a game. You can keep artillery, land mines or nuclear ammo out of enemy bases, each with its own setting. "Technologies the enemy can't research" takes a list of technologies and works during a game. None of them removes what the enemy has already built or loaded. An admin can clear blocked artillery turrets and land mines with `/castra-remove-banned confirm`. "Reduce enemy base toughness by 50%." weakens enemy data collectors.
+
+Messages about enemy research are hidden by default. Turn off "Hide messages about enemy research" in the map settings to see what the enemy completes.
 
 "Buffed Forge" makes the Forge faster and more productive, but it loses its quality bonus. "Buff Castra equipment" strengthens the energy shield MK3 and personal battery MK3, and "Extend data packet spoilage time" gives you longer to use a packet.
 
@@ -48,9 +50,11 @@ New maps give you starter deposits of Castra's resources except uranium. You can
 
 Use [Castra Krastorio Compatibility+](https://mods.factorio.com/mod/castra-krastorio-compatibility-plus) with Krastorio 2 Spaced Out. Castra Prime includes built-in adjustments for Muluna, Cerys and modules-t4.
 
-If Cargo landing pad capacity research is available, it requires battlefield science. With Maraxsis and Landing Pad Research installed together, it also requires hydraulic science.
+If a mod adds Cargo landing pad capacity research, by default it requires battlefield science. With Maraxsis and Landing Pad Research installed together, it also requires hydraulic science.
 
-Igrys can load alongside Castra Prime. The enemy can get stuck switching between two mutually exclusive Igrys technologies.
+Igrys can load alongside Castra Prime.
+
+Enemy bases use a fixed set of turrets, and the enemy's vehicle is its own tank. Turrets and vehicles from other mods don't appear there.
 
 If you make mods, set `castra_prime_ignore = true` on a recipe in `data.lua` to keep it out of the Forge.
 

@@ -151,7 +151,7 @@ data:extend({
                         draw_as_shadow = true,
                         animation_speed = 0.3,
                         scale = 0.5,
-                        shift = { 0, -1 }
+                        shift = { 0, -0.5 }
                     },
                     {
                         priority = "high",
@@ -162,7 +162,7 @@ data:extend({
                         filename = "__castra-prime-assets__/graphics/atom-forge/atom-forge-hr-animation-1.png",
                         frame_count = 64,
                         line_length = 8,
-                        shift = { 0, -1 }
+                        shift = { 0, -0.5 }
                     },
                 }
             },
@@ -401,13 +401,14 @@ data:extend({
             }
         },
         working_sound = {
-            audible_distance_modifier = 0.5,
             fade_in_ticks = 4,
             fade_out_ticks = 20,
             sound = {
-                filename = "__base__/sound/open-close/roboport-open.ogg",
-                volume = 0.45
-            }
+                filename = "__base__/sound/roboport-working.ogg",
+                volume = 0.4,
+                audible_distance_modifier = 0.75
+            },
+            max_sounds_per_prototype = 3
         },
         picture = {
             layers = {
@@ -603,7 +604,7 @@ data:extend({
         energy_usage = "800kW",
         module_slots = 4,
         allowed_effects = { "quality" },
-        allowed_module_categories = { "quality" },
+        allowed_module_categories = mods["quality"] and { "quality" } or {},
         surface_conditions =
         {
             {

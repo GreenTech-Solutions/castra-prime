@@ -1,5 +1,12 @@
 local castra = data.raw["planet"]["castra"]
 
+if data.raw["surface-property"]["temperature"] then
+    castra.surface_properties = castra.surface_properties or {}
+    if castra.surface_properties.temperature == nil then
+        castra.surface_properties.temperature = 288
+    end
+end
+
 -- Remove any non existing decoratives from map gen settings
 for key, _ in pairs(castra.map_gen_settings.autoplace_settings.decorative.settings) do
   if not data.raw["optimized-decorative"][key] or not data.raw["optimized-decorative"][key].autoplace then

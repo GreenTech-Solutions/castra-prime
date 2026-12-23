@@ -3,19 +3,30 @@
 -- Recycling recipes are auto-generated before our data-updates.lua ingredient changes take
 -- effect, so we patch them here after everything else has run.
 
--- battery-mk3-equipment: we replaced supercapacitor with lithium-battery in the recipe
-local battery_recycling = data.raw["recipe"]["battery-mk3-equipment-recycling"]
-if battery_recycling and battery_recycling.results then
-    for _, result in ipairs(battery_recycling.results) do
-        if result.name == "supercapacitor" then
-            result.name = "lithium-battery"
-            break
+if mods["modules-t4"] then
+    local speed_module_recycling = data.raw["recipe"]["speed-module-4-recycling"]
+    if speed_module_recycling and speed_module_recycling.results then
+        for _, result in ipairs(speed_module_recycling.results) do
+            if result.name == "tungsten-carbide" then
+                result.name = "millerite"
+            end
         end
     end
 end
 
 -- railgun and railgun-turret: we added lithium-battery when gates-progression is ON
 if settings.startup["castra-prime-gates-progression"].value then
+    -- battery-mk3-equipment: we replaced supercapacitor with lithium-battery in the recipe when gates-progression is ON
+    local battery_recycling = data.raw["recipe"]["battery-mk3-equipment-recycling"]
+    if battery_recycling and battery_recycling.results then
+        for _, result in ipairs(battery_recycling.results) do
+            if result.name == "supercapacitor" then
+                result.name = "lithium-battery"
+                break
+            end
+        end
+    end
+
     local railgun_recycling = data.raw["recipe"]["railgun-recycling"]
     if railgun_recycling and railgun_recycling.results then
         table.insert(railgun_recycling.results, {type="item", name="lithium-battery", amount=1}) -- 25% of 5
@@ -43,7 +54,7 @@ if settings.startup["castra-prime-forge-glow"].value then
             filename = "__castra-prime-assets__/graphics/atom-forge/atom-forge-hr-emission-1.png",
             frame_count = 64,
             line_length = 8,
-            shift = { 0, -1 },
+            shift = { 0, -0.5 },
             draw_as_glow = true,
             blend_mode = "additive"
         })
@@ -94,3 +105,36 @@ if settings.startup["castra-prime-nerf-enemy-bases"].value then
         end
     end
 end
+
+-- The numbers match get_jamming_range and get_combat_roboport_range in control.lua
+---@param entity table?
+---@param base integer
+---@param per_level number
+---@param tint data.Color
+local function set_range_preview(entity, base, per_level, tint)
+    if not entity then
+        return
+    end
+
+    local quality_multipliers = {}
+    for name, quality in pairs(data.raw.quality) do
+        quality_multipliers[name] = math.floor(base + quality.level * per_level) / base
+    end
+
+    entity.radius_visualisation_specification = {
+        distance = base,
+        distance_quality_multiplier = quality_multipliers,
+        draw_in_cursor = true,
+        draw_on_selection = true,
+        sprite = {
+            filename = "__core__/graphics/white-square.png",
+            width = 10,
+            height = 10,
+            priority = "extra-high-no-scale",
+            tint = tint
+        }
+    }
+end
+
+set_range_preview(data.raw["radar"]["jammer-radar"], 30, 1.5, { 0.25, 0, 0.25, 0.35 })
+set_range_preview(data.raw["container"]["combat-roboport"], 20, 1, { 0.2, 0, 0, 0.2 })

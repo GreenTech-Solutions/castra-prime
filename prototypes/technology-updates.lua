@@ -1,13 +1,11 @@
-if data.raw["technology"]["railgun"] then
+if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["railgun"] then
     if data.raw["technology"]["railgun"].unit and data.raw["technology"]["railgun"].unit.ingredients then
         table.insert(data.raw["technology"]["railgun"].unit.ingredients, { "battlefield-science-pack", 1 })
     end
-    if settings.startup["castra-prime-gates-progression"].value then
-        table.insert(data.raw["technology"]["railgun"].prerequisites, "lithium-battery")
-    end
+    table.insert(data.raw["technology"]["railgun"].prerequisites, "lithium-battery")
 end
 
-if data.raw["technology"]["railgun-damage-1"] and data.raw["technology"]["railgun-damage-1"].unit and data.raw["technology"]["railgun-damage-1"].unit.ingredients then
+if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["railgun-damage-1"] and data.raw["technology"]["railgun-damage-1"].unit and data.raw["technology"]["railgun-damage-1"].unit.ingredients then
     table.insert(data.raw["technology"]["railgun-damage-1"].unit.ingredients, { "battlefield-science-pack", 1 })
     -- Remove agricultural science pack from railgun-damage-1
     for i, ingredient in ipairs(data.raw["technology"]["railgun-damage-1"].unit.ingredients) do
@@ -51,11 +49,11 @@ if not settings.startup["castra-prime-nauvis-nukes"].value then
 end
 
 -- Add battlefield-science-pack to all refined flammables techs and remove agricultural from any of them
-if data.raw["technology"]["refined-flammables-1"] then
+if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["refined-flammables-1"] then
     table.insert(data.raw["technology"]["refined-flammables-1"].prerequisites, "battlefield-science-pack")
 end
 for _, tech in pairs(data.raw["technology"]) do
-    if string.find(tech.name, "refined%-flammables") then
+    if settings.startup["castra-prime-gates-progression"].value and string.find(tech.name, "refined%-flammables") then
         -- if it's missing chemical or space science pack, add them
         if tech.unit and tech.unit.ingredients then
             local has_chemical = false
@@ -86,11 +84,11 @@ for _, tech in pairs(data.raw["technology"]) do
 end
 
 -- Move follower-robot-count to battlefield-science-pack
-if data.raw["technology"]["follower-robot-count-1"] then
+if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["follower-robot-count-1"] then
     table.insert(data.raw["technology"]["follower-robot-count-1"].prerequisites, "battlefield-science-pack")
 end
 for _, tech in pairs(data.raw["technology"]) do
-    if string.find(tech.name, "follower%-robot%-count") then
+    if settings.startup["castra-prime-gates-progression"].value and string.find(tech.name, "follower%-robot%-count") then
         if tech.unit and tech.unit.ingredients then
             -- if it's missing chemical or space science pack, add them
             local has_chemical = false
@@ -128,7 +126,7 @@ end
 
 -- Move cargo-landing-pad-capacity to battlefield-science-pack
 -- Remove agricultural, electromagnetic, metallurgic
-if data.raw["technology"]["cargo-landing-pad-capacity"] then
+if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["cargo-landing-pad-capacity"] then
     if data.raw["technology"]["cargo-landing-pad-capacity"].unit and data.raw["technology"]["cargo-landing-pad-capacity"].unit.ingredients then
         table.insert(data.raw["technology"]["cargo-landing-pad-capacity"].unit.ingredients,
             { "battlefield-science-pack", 1 })
@@ -171,7 +169,7 @@ if data.raw["technology"]["cargo-landing-pad-capacity"] then
 end
 
 -- Modify battery-mk3-equipment to require lithium battery
-if data.raw["technology"]["battery-mk3-equipment"] then
+if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["battery-mk3-equipment"] then
     if data.raw["technology"]["battery-mk3-equipment"].unit and data.raw["technology"]["battery-mk3-equipment"].unit.ingredients then
         table.insert(data.raw["technology"]["battery-mk3-equipment"].unit.ingredients, { "battlefield-science-pack", 1 })
         table.insert(data.raw["technology"]["battery-mk3-equipment"].unit.ingredients, { "cryogenic-science-pack", 1 })
