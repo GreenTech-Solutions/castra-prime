@@ -314,8 +314,8 @@ local function place_power_poles(chunk_area, powered_entities)
         if solar_panel then
             -- Draw a line of poles based on the pole's max distance
             local pole_distance = math.floor(math.sqrt((power_pole_pos.x - solar_panel.position.x) ^ 2 + (power_pole_pos.y - solar_panel.position.y) ^ 2))
-            local pole_count = math.floor(pole_distance / pole_reach)
-            -- need to round down
+            -- Rounded up with 2 tiles to spare, since a pole can land up to 3 tiles away from its spot
+            local pole_count = math.max(1, math.ceil(pole_distance / (pole_reach - 2)))
             local pole_step = { x = math.floor((solar_panel.position.x - power_pole_pos.x) / pole_count), y = math.floor((solar_panel.position.y - power_pole_pos.y) / pole_count) }
             
 
