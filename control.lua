@@ -395,6 +395,17 @@ local function technology_tag(technology)
     return "[technology=" .. technology.name .. ",level=" .. technology.level .. "]"
 end
 
+-- Marking a technology with several levels as researched would grant all of them at once
+---@param technology LuaTechnology
+local function complete_level(technology)
+    local max_level = technology.prototype.max_level
+    if max_level ~= 4294967295 and technology.level < max_level then
+        technology.level = technology.level + 1
+    else
+        technology.researched = true
+    end
+end
+
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
@@ -435,7 +446,7 @@ local function update_castra_research_progress(event)
                 if not settings.global["castra-prime-hide-research-msg"].value then
                     game.forces["player"].print { "castra-message.research-completed", technology_tag(enemy_force.current_research) }
                 end
-                    enemy_force.current_research.researched = true
+                complete_level(enemy_force.current_research)
                 -- Infinite techs will not be cleared so we need to manually clear the progress
                 if enemy_force.current_research then
                     enemy_force.research_progress = 0
@@ -467,7 +478,7 @@ local function update_castra_research_progress(event)
             for _, research in pairs(enemy_force.technologies) do
                 -- Other mods undo or drive their hidden technologies by script, so the enemy would research them forever
                 if (not research.researched or research.level < research.prototype.max_level) and research.enabled
-                    and not research.prototype.hidden and not research_limits.is_limit_reached(research) then
+                    and not research.prototype.hidden then
                     local allPrereqs = true
                     for _, prereq in pairs(research.prerequisites) do
                         if not prereq.researched then
@@ -485,7 +496,7 @@ local function update_castra_research_progress(event)
                         end
                     end
 
-                    if allPrereqs and allSciencePacks then
+                    if allPrereqs and allSciencePacks and not research_limits.is_limit_reached(research) then
                         table.insert(valid, research)
                     end
                 end
@@ -550,7 +561,10 @@ local function update_castra_research_progress(event)
                     if not settings.global["castra-prime-hide-research-msg"].value then
                         game.forces["player"].print { "castra-message.research-completed", technology_tag(nextResearch) }
                     end
-                    nextResearch.researched = true
+                    complete_level(nextResearch)
+                    if not nextResearch.researched then
+                        nextResearch.saved_progress = 0
+                    end
                     item_cache.update_castra_enemy_data()
                     storage.castra.trigger_research = nil
                 else

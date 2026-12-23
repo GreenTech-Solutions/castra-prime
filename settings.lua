@@ -51,7 +51,7 @@ data:extend({
         setting_type = "runtime-global",
         default_value = 5,
         minimum_value = 0,
-        order = "c"
+        order = "c-a"
     },
     {
         type = "int-setting",
@@ -59,7 +59,7 @@ data:extend({
         setting_type = "runtime-global",
         default_value = 2,
         minimum_value = 0,
-        order = "c"
+        order = "c-b"
     },
     {
         type = "string-setting",
