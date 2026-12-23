@@ -1,4 +1,5 @@
 local item_cache = require("castra-cache")
+local research_limits = require("research-limits")
 local base_gen = require("base-generator")
 local base_upgrades = require("base-upgrades")
 local castra_storage = require("castra-storage")
@@ -350,12 +351,12 @@ local function get_castra_research_speed()
     research_speed = research_speed * (1 + game.forces["enemy"].laboratory_productivity_bonus)
 
     -- Include a bonus based on speed module tier: 1 = 5%, 2 = 10%, 3 = 20%
-    if storage.castra.enemy.speed_module_tier then
+    if storage.castra.enemy.speed_module_tier and storage.castra.enemy.speed_module_tier > 0 then
         research_speed = research_speed * (1 + math.pow(2, storage.castra.enemy.speed_module_tier - 1) * 0.05)
     end
 
     -- Include a bonus based on productivity module tier: 1 = 2%, 2 = 4%, 3 = 8%
-    if storage.castra.enemy.productivity_module_tier then
+    if storage.castra.enemy.productivity_module_tier and storage.castra.enemy.productivity_module_tier > 0 then
         research_speed = research_speed * (1 + math.pow(2, storage.castra.enemy.productivity_module_tier - 1) * 0.02)
     end
 
@@ -409,14 +410,21 @@ local function update_castra_research_progress(event)
             return
         end
 
+        -- Bans can change the current technology, so they are applied before the limits are checked
+        item_cache.build_cache_if_needed()
+
         local enemy_force = game.forces["enemy"]
         if storage.castra.trigger_research then
             local pending_tech = enemy_force.technologies[storage.castra.trigger_research]
-            if not pending_tech or pending_tech.prototype.hidden or pending_tech.researched or not pending_tech.enabled then
+            if not pending_tech or pending_tech.prototype.hidden or pending_tech.researched or not pending_tech.enabled
+                or research_limits.is_limit_reached(pending_tech) then
                 storage.castra.trigger_research = nil
             end
         end
         enemy_force.enable_research()
+        while enemy_force.current_research and research_limits.is_limit_reached(enemy_force.current_research) do
+            enemy_force.cancel_current_research()
+        end
         local research_speed = get_castra_research_speed()
         -- Update Research progress based on the current research units count
         local current_research_units = 0
@@ -467,7 +475,7 @@ local function update_castra_research_progress(event)
             for _, research in pairs(enemy_force.technologies) do
                 -- Other mods undo or drive their hidden technologies by script, so the enemy would research them forever
                 if (not research.researched or research.level < research.prototype.max_level) and research.enabled
-                    and not research.prototype.hidden then
+                    and not research.prototype.hidden and not research_limits.is_limit_reached(research) then
                     local allPrereqs = true
                     for _, prereq in pairs(research.prerequisites) do
                         if not prereq.researched then

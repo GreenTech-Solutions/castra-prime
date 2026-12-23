@@ -46,6 +46,22 @@ data:extend({
         order = "c"
     },
     {
+        type = "int-setting",
+        name = "castra-prime-repeatable-research-limit",
+        setting_type = "runtime-global",
+        default_value = 5,
+        minimum_value = 0,
+        order = "c"
+    },
+    {
+        type = "int-setting",
+        name = "castra-prime-artillery-range-limit",
+        setting_type = "runtime-global",
+        default_value = 2,
+        minimum_value = 0,
+        order = "c"
+    },
+    {
         type = "string-setting",
         name = "castra-prime-banned-technologies",
         setting_type = "runtime-global",
