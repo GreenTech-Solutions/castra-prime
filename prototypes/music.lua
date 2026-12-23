@@ -73,30 +73,6 @@ data:extend (
     },
     {
         type = "ambient-sound",
-        name = "20",
-        title = "NIN 20",
-        planets = {"castra"},
-        track_type = "main-track",
-        weight = 10,
-        sound = {
-            volume = 1.0,
-            filename = "__castra-prime-assets__/sounds/music/NIN/20.ogg"
-        }
-    },
-    {
-        type = "ambient-sound",
-        name = "21",
-        title = "NIN 21",
-        planets = {"castra"},
-        track_type = "main-track",
-        weight = 10,
-        sound = {
-            volume = 1.0,
-            filename = "__castra-prime-assets__/sounds/music/NIN/21.ogg"
-        }
-    },
-    {
-        type = "ambient-sound",
         name = "28",
         title = "NIN 28",
         planets = {"castra"},
@@ -121,30 +97,6 @@ data:extend (
     },
     {
         type = "ambient-sound",
-        name = "40",
-        title = "NIN 40",
-        planets = {"castra"},
-        track_type = "main-track",
-        weight = 10,
-        sound = {
-            volume = 1.0,
-            filename = "__castra-prime-assets__/sounds/music/NIN/40.ogg"
-        }
-    },
-    {
-        type = "ambient-sound",
-        name = "44",
-        title = "NIN 44",
-        planets = {"castra"},
-        track_type = "main-track",
-        weight = 10,
-        sound = {
-            volume = 1.0,
-            filename = "__castra-prime-assets__/sounds/music/NIN/44.ogg"
-        }
-    },
-    {
-        type = "ambient-sound",
         name = "45",
         title = "NIN 45",
         planets = {"castra"},
@@ -153,18 +105,6 @@ data:extend (
         sound = {
             volume = 1.0,
             filename = "__castra-prime-assets__/sounds/music/NIN/45.ogg"
-        }
-    },
-    {
-        type = "ambient-sound",
-        name = "48",
-        title = "NIN 48",
-        planets = {"castra"},
-        track_type = "main-track",
-        weight = 10,
-        sound = {
-            volume = 1.0,
-            filename = "__castra-prime-assets__/sounds/music/NIN/48.ogg"
         }
     },
     {
