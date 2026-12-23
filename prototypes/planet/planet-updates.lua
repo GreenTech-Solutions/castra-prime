@@ -39,9 +39,25 @@ if not castra.platform_surface_render_parameters then
             width = 2048,
             height = 1024
         }
+        backdrop.global_cloud = {
+            filename = "__castra-prime-assets__/graphics/planet/castra-cloud.png",
+            width = 2048,
+            height = 1024
+        }
+        backdrop.global_cloud_normal = {
+            filename = "__castra-prime-assets__/graphics/planet/castra-cloud-normal.png",
+            width = 2048,
+            height = 1024
+        }
+        backdrop.global_cloud_flow = {
+            filename = "__castra-prime-assets__/graphics/planet/castra-cloud-flow.png",
+            width = 2048,
+            height = 1024
+        }
         backdrop.planet_reflectivity = nil
         backdrop.specular_intensity = 0
-        backdrop.cloudiness = 0.25
-        backdrop.atmosphere_color = { 0.11, 0.085, 0.05, 0.1 }
+        backdrop.cloudiness = 0.8
+        backdrop.atmosphere_color = { 0.07, 0.05, 0.028, 0.1 }
+        backdrop.planet_axis = { -12, 9 }
     end
 end
