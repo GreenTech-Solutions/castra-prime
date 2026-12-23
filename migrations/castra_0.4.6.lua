@@ -19,8 +19,8 @@ end
 
 -- Rebuild combat roboports from every surface
 storage.castra.combat_roboports = {}
-for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered({ name = "combat-roboport" })) do
+for _, current_surface in pairs(game.surfaces) do
+    for _, entity in pairs(current_surface.find_entities_filtered({ name = "combat-roboport" })) do
         table.insert(storage.castra.combat_roboports, entity)
     end
 end

@@ -51,11 +51,11 @@ local function add_jammer_to_data_collector(data_collector, jammer)
     end
 
     local is_jammer_data_collector = data_collector.name == "jammed-data-collector"
-    
+
     -- Account for data collector's size
     local range = get_jamming_range(jammer.quality) + 3
     if data_collector.valid and math.abs(data_collector.position.x - jammer.position.x) <= range and math.abs(data_collector.position.y - jammer.position.y) <= range then
-        local jammers = {}
+        local jammers
         if is_jammer_data_collector then
             jammers = storage.castra.jammed_data_collectors_jammers[data_collector.unit_number] or {}
         else
@@ -95,8 +95,8 @@ end
 
 -- Rebuild combat roboports from every surface
 storage.castra.combat_roboports = {}
-for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered({ name = "combat-roboport" })) do
+for _, current_surface in pairs(game.surfaces) do
+    for _, entity in pairs(current_surface.find_entities_filtered({ name = "combat-roboport" })) do
         table.insert(storage.castra.combat_roboports, entity)
     end
 end

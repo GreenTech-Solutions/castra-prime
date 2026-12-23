@@ -43,7 +43,7 @@ local function add_walls(data_collector)
         return
     end
 
-    base_gen.build_enemy_wall(area, data_collector.position)
+    base_gen.build_enemy_wall(area)
 end
 
 local hyphen_to_underscore = config.hyphen_to_underscore
@@ -75,7 +75,7 @@ local function add_turrets(data_collector)
     end
 
     local powered = base_gen.place_turrets(data_collector.position, turret_type, config.MAX_TURRETS_PER_KIND - present)
-    base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), powered)
+    base_gen.place_power_poles(powered)
 end
 
 local function fill_turrets(data_collector)
@@ -128,20 +128,25 @@ local function fill_roboports(data_collector)
     end
 end
 
--- TODO: add_land_mines, add_solar, and add_roboport are structurally identical and could be
--- collapsed into a single add_entity(data_collector, entry) driven by a config table in
--- placeable_entities. Each entry holds: key, entity_type, cap (default 5), needs_power
--- (default false), and a place function. solar and roboport set needs_power = true to trigger
--- the place_power_poles call. See conversation history for drafted implementation.
-local function add_land_mines(data_collector)
+---@param data_collector LuaEntity
+---@param capability string
+---@param entity_type string
+local function can_add(data_collector, capability, entity_type)
     item_cache.build_cache_if_needed()
-
-    if not storage.castra.enemy.land_mine then
-        return
+    if not storage.castra.enemy[capability] then
+        return false
     end
 
-    -- Check if there are already land mines in the area
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "land-mine", force = "enemy" } > 5 then
+    return #data_collector.surface.find_entities_filtered {
+        area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS),
+        type = entity_type,
+        force = "enemy"
+    } <= 5
+end
+
+---@param data_collector LuaEntity
+local function add_land_mines(data_collector)
+    if not can_add(data_collector, "land_mine", "land-mine") then
         return
     end
 
@@ -149,50 +154,23 @@ local function add_land_mines(data_collector)
 end
 
 local function add_solar(data_collector)
-    item_cache.build_cache_if_needed()
-
-    if not storage.castra.enemy.solar_panel then
-        return
-    end
-
-    -- Check if there are already solar panels in the area
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "solar-panel", force = "enemy" } > 5 then
+    if not can_add(data_collector, "solar_panel", "solar-panel") then
         return
     end
 
     local area = get_search_area(data_collector)
     base_gen.place_solar(area)
-    base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), find_missing_powered_entities(data_collector))
+    base_gen.place_power_poles(find_missing_powered_entities(data_collector))
 end
 
 local function add_roboport(data_collector)
-    item_cache.build_cache_if_needed()
-
-    if not storage.castra.enemy.roboport then
-        return
-    end
-
-    -- Check if there are already roboports in the area
-    if #data_collector.surface.find_entities_filtered { area = get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), type = "roboport", force = "enemy" } > 5 then
+    if not can_add(data_collector, "roboport", "roboport") then
         return
     end
 
     local area = get_search_area(data_collector)
     base_gen.place_roboport(area, data_collector.position)
-    base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), find_missing_powered_entities(data_collector))
-end
-
-local function containsValue(array, value)
-    if not value then
-        return false
-    end
-
-    for _, v in ipairs(array) do
-        if v == value then
-            return true
-        end
-    end
-    return false
+    base_gen.place_power_poles(find_missing_powered_entities(data_collector))
 end
 
 local function upgrade_quality(data_collector)
@@ -215,7 +193,7 @@ local function upgrade_quality(data_collector)
         end
 
         -- Skip if not a valid entity
-        if not containsValue(valid_entities, entity.name) then
+        if not config.contains_value(valid_entities, entity.name) then
             goto continue
         end
 
@@ -254,8 +232,6 @@ local function upgrade_quality(data_collector)
                         new_inventory[1].transfer_stack(old_inventory[1])
                     end
                 elseif entity_name == "data-collector" then
-                    storage.castra = storage.castra or {}
-                    storage.castra.dataCollectorsPollution = storage.castra.dataCollectorsPollution or {}
                     storage.castra.dataCollectorsPollution[replacement.unit_number] = storage.castra.dataCollectorsPollution[entity.unit_number]
                 end
 

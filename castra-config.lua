@@ -4,8 +4,25 @@ local function hyphen_to_underscore(str)
     return string.gsub(str, "-", "_")
 end
 
+---@param array any[]?
+---@param value any
+---@return boolean
+local function contains_value(array, value)
+    if not array or not value then
+        return false
+    end
+
+    for _, item in ipairs(array) do
+        if item == value then
+            return true
+        end
+    end
+    return false
+end
+
 return {
     hyphen_to_underscore = hyphen_to_underscore,
+    contains_value = contains_value,
     -- Radius used when checking whether an entity type is already present near a data collector
     BASE_CHECK_RADIUS = 30,
     -- Radius used when placing new entities near a data collector

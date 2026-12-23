@@ -437,7 +437,7 @@ data:extend
 }
 
 data:extend({
-    
+
 
   {
     type = "corpse",

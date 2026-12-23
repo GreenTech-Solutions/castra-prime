@@ -1,21 +1,16 @@
 local item_cache = require("castra-cache")
 local base_gen = require("base-generator")
 local base_upgrades = require("base-upgrades")
-local migrated_storage = require("migrated_storage")
-
-local function take_original_storage()
-    local old = migrated_storage.take({ "castra" })
-    if type(old) == "table" then
-        migrated_storage.adopt(old)
-    end
-end
+local castra_storage = require("castra-storage")
+local krastorio_buildings = require("krastorio-buildings")
 
 script.on_init(function()
-    take_original_storage()
+    castra_storage.ensure()
 end)
 
 remote.add_interface("castra-prime", {
     set_enemy_ammo_types = function(category, ammo_list)
+        castra_storage.ensure()
         if type(category) ~= "string" then
             return false
         end
@@ -31,31 +26,31 @@ remote.add_interface("castra-prime", {
     end
 })
 
--- **Research Speed Explanation, by Claude**
--- TODO verify
--- Calculates the enemy research speed in research units per minute.
--- Formula builds multiplicatively from a base rate, modified by several factors:
---
--- Base rate: evolution_factor * 90
---   At 100% evolution, enemies research at 90 units/minute before modifiers.
---   At 0% evolution, the floor of 5 units/minute applies instead.
---
--- Multiplied by:
---   (1 + laboratory_speed_modifier)      -- from enemy lab speed research
---   (1 + laboratory_productivity_bonus)  -- from enemy lab productivity research
---   (1 + 2^(speed_tier-1) * 0.05)       -- speed module tier: T1=5%, T2=10%, T3=20%
---   (1 + 2^(speed_tier-1) * 0.02)       -- productivity module tier bonus
---                                        -- NOTE: bug in original code uses speed_tier
---                                        -- instead of productivity_tier here
---   (1 + quality_level * 0.08)          -- quality tier: each level adds 8%
---
--- Divided by:
---   (log2(ingredient_count) + 1)        -- complexity penalty: more science packs = slower
---
--- Minimum: 5 units/minute regardless of evolution
---
--- Example: at 50% evolution, no modules, normal quality:
---   0.5 * 90 = 45 units/minute (before lab modifiers)
+---@param player LuaPlayer?
+---@param message LocalisedString
+local function print_command_result(player, message)
+    if player then
+        player.print(message)
+    else
+        localised_print(message)
+        rcon.print(message)
+    end
+end
+
+---@param event table
+local function get_command_player(event)
+    if not event.player_index then
+        return nil, true
+    end
+
+    local player = game.players[event.player_index]
+    if not player.admin then
+        print_command_result(player, { "castra-message.trim-turrets-admin" })
+        return player, false
+    end
+
+    return player, true
+end
 
 -- Event: on_chunk_generated
 script.on_event(defines.events.on_chunk_generated, function(event)
@@ -76,7 +71,7 @@ script.on_event(defines.events.on_chunk_generated, function(event)
 
         -- Select 3 random tiles and remove decorations around it in 16 radius
         if #invalidTiles > 0 then
-            for i = 1, 3 do
+            for _ = 1, 3 do
                 local randomTile = invalidTiles[math.random(1, #invalidTiles)]
                 surface.destroy_decoratives { area = { { x = randomTile.position.x - 16, y = randomTile.position.y - 16 },
                     { x = randomTile.position.x + 16, y = randomTile.position.y + 16 } } }
@@ -85,7 +80,8 @@ script.on_event(defines.events.on_chunk_generated, function(event)
     end
 end)
 
-function get_surrounding_pollution(data_collector)
+---@param data_collector LuaEntity
+local function get_surrounding_pollution(data_collector)
     if not data_collector.valid then
         return 0
     end
@@ -99,7 +95,8 @@ function get_surrounding_pollution(data_collector)
     return pollution
 end
 
-function on_data_collector_item_spawned(event)
+---@param event EventData.on_entity_spawned
+local function on_data_collector_item_spawned(event)
     local pollution = get_surrounding_pollution(event.spawner)
     -- 90% chance to skip and destroy the item if pollution is less than 50
     if pollution < 50 and math.random() < 0.9 then
@@ -117,7 +114,7 @@ function on_data_collector_item_spawned(event)
     end
 
     -- Pick the lowest between the spawner quality and the player quality
-    local quality = nil
+    local quality
     if event.spawner.quality.level < player_quality_tier.level then
         quality = base_gen.select_random_quality_max(event.spawner.quality)
     else
@@ -154,52 +151,6 @@ function on_data_collector_item_spawned(event)
     event.entity.destroy()
 end
 
--- on_tick command to track all data-collector entities and keep in storage
-local function on_tick_update_data_collectors(event)
-    -- Update pollution storage every 10 ticks for the next data collector in the list
-    if event.tick % 10 == 3 then
-        item_cache.build_pollution_cache()
-    end
-
-    -- Check for any wandering tanks and give them a random command
-    if event.tick % 2000 == 1277 then
-        if not item_cache.castra_exists() then
-            return
-        end
-
-        storage.castra = storage.castra or {}
-        storage.castra.dataCollectors = storage.castra.dataCollectors or {}
-
-        -- Prune destroyed collectors so the list never contains stale references
-        for i = #storage.castra.dataCollectors, 1, -1 do
-            if not storage.castra.dataCollectors[i].valid then
-                table.remove(storage.castra.dataCollectors, i)
-            end
-        end
-
-        if #storage.castra.dataCollectors == 0 then
-            return
-        end
-
-        local surface = game.surfaces["castra"]
-        local collector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
-
-        local tanks = surface.find_entities_filtered { name = "castra-enemy-tank", area = { { collector.position.x - 100, collector.position.y - 100 }, { collector.position.x + 100, collector.position.y + 100 } } }
-        for _, tank in pairs(tanks) do
-            if tank.valid and tank.commandable and tank.commandable.command and tank.commandable.command.type == defines.command.wander then
-                -- Give attack command to either a military target or any player entity, or full random
-                if math.random() < 0.5 then
-                    give_tank_random_command(tank, 0.97)
-                elseif math.random() < 0.5 then
-                    give_tank_random_command(tank, 1)
-                else
-                    give_tank_random_command(tank, nil)
-                end
-            end
-        end
-    end
-end
-
 local function find_nearby_data_collector(position, range)
     local dataCollectors = storage.castra.dataCollectors or {}
     for _, dataCollector in pairs(dataCollectors) do
@@ -229,7 +180,9 @@ local function wander_command(surface)
     return command
 end
 
-function give_tank_random_command(tank, selection)
+---@param tank LuaEntity
+---@param selection number?
+local function give_tank_random_command(tank, selection)
     -- 80% to wander
     -- 5% to make a new base
     -- 10% to move to another data collector
@@ -291,6 +244,45 @@ function give_tank_random_command(tank, selection)
     tank.commandable.set_command(wander_command(tank.surface))
 end
 
+-- on_tick command to track all data-collector entities and keep in storage
+---@param event EventData.on_tick
+local function on_tick_update_data_collectors(event)
+    -- Update pollution storage every 10 ticks for the next data collector in the list
+    if event.tick % 10 == 3 then
+        item_cache.build_pollution_cache()
+    end
+
+    -- Check for any wandering tanks and give them a random command
+    if event.tick % 2000 == 1277 then
+        castra_storage.prune()
+        if not item_cache.castra_exists() then
+            return
+        end
+
+        if #storage.castra.dataCollectors == 0 then
+            return
+        end
+
+        local surface = game.surfaces["castra"]
+        ---@type LuaEntity
+        local collector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
+
+        local tanks = surface.find_entities_filtered { name = "castra-enemy-tank", area = { { collector.position.x - 100, collector.position.y - 100 }, { collector.position.x + 100, collector.position.y + 100 } } }
+        for _, tank in pairs(tanks) do
+            if tank.valid and tank.commandable and tank.commandable.command and tank.commandable.command.type == defines.command.wander then
+                -- Give attack command to either a military target or any player entity, or full random
+                if math.random() < 0.5 then
+                    give_tank_random_command(tank, 0.97)
+                elseif math.random() < 0.5 then
+                    give_tank_random_command(tank, 1)
+                else
+                    give_tank_random_command(tank, nil)
+                end
+            end
+        end
+    end
+end
+
 -- on_entity_spawned for deleting data-collector-<item> when it spawns and dropping its loot
 script.on_event(defines.events.on_entity_spawned, function(event)
     -- check if name starts with data-collector-
@@ -340,6 +332,8 @@ script.on_event(defines.events.on_biter_base_built, function(event)
     end
 end)
 
+-- Research units per minute: evolution * 90, raised by lab speed and productivity research, module tiers and quality,
+-- divided by log2(number of science packs) + 1. At least 5 before the map setting multiplies it.
 local function get_castra_research_speed()
     item_cache.build_cache_if_needed()
 
@@ -411,7 +405,6 @@ end
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
-        storage.castra = storage.castra or {}
         if not item_cache.castra_exists() then
             return
         end
@@ -419,7 +412,7 @@ local function update_castra_research_progress(event)
         local enemy_force = game.forces["enemy"]
         if storage.castra.trigger_research then
             local pending_tech = enemy_force.technologies[storage.castra.trigger_research]
-            if not pending_tech or pending_tech.prototype.hidden then
+            if not pending_tech or pending_tech.prototype.hidden or pending_tech.researched or not pending_tech.enabled then
                 storage.castra.trigger_research = nil
             end
         end
@@ -498,7 +491,7 @@ local function update_castra_research_progress(event)
                 end
             end
 
-            if #valid == 0 then
+            if #valid == 0 and not storage.castra.trigger_research then
                 return
             end
 
@@ -596,9 +589,6 @@ end
 -- Every 5 seconds, for every combat roboport, check if there are any enemies nearby and spawn 5 combat robots
 local function update_combat_roboports(event)
     if event.tick % 300 == 274 then
-        storage.castra = storage.castra or {}
-        storage.castra.combat_roboports = storage.castra.combat_roboports or {}
-
         -- Loop through all combat roboports
         for _, roboport in pairs(storage.castra.combat_roboports) do
             if not roboport.valid then
@@ -626,7 +616,7 @@ local function update_combat_roboports(event)
 
                 if combat_robot then
                     -- Spawn 5 + quality combat robots
-                    for i = 1, 5 + roboport.quality.level do
+                    for _ = 1, 5 + roboport.quality.level do
                 -- Randomize the position
                         local pos = {
                             x = roboport.position.x +
@@ -670,11 +660,11 @@ local function add_jammer_to_data_collector(data_collector, jammer)
     end
 
     local is_jammer_data_collector = data_collector.name == "jammed-data-collector" or data_collector.name == "player-jammed-data-collector"
-    
+
     -- Account for data collector's size
     local range = get_jamming_range(jammer.quality) + 3
     if data_collector.valid and math.abs(data_collector.position.x - jammer.position.x) <= range and math.abs(data_collector.position.y - jammer.position.y) <= range then
-        local jammers = {}
+        local jammers
         if is_jammer_data_collector then
             jammers = storage.castra.jammed_data_collectors_jammers[data_collector.unit_number] or {}
         else
@@ -693,55 +683,39 @@ local function built_event(event)
     if not event.entity or not event.entity.valid then
         return
     end
+    castra_storage.ensure()
     if event.entity.name == "combat-roboport" then
-        storage.castra.combat_roboports = storage.castra.combat_roboports or {}
         table.insert(storage.castra.combat_roboports, event.entity)
     end
     if event.entity.surface.name == "castra" then
         if event.entity.name == "data-collector" and event.entity.force.name == "enemy" then
-            storage.castra.dataCollectors = storage.castra.dataCollectors or {}
             table.insert(storage.castra.dataCollectors, event.entity)
 
             -- Add any player jammer radars in range
-            storage.castra = storage.castra or {}
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
-            storage.castra.jammers = storage.castra.jammers or {}
             for _, jammer in pairs(storage.castra.jammers) do
                 add_jammer_to_data_collector(event.entity, jammer)
             end
         end
 
         if (event.entity.name == "jammed-data-collector" or event.entity.name == "player-jammed-data-collector") and event.entity.force.name == "player" then
-            storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
             table.insert(storage.castra.jammed_data_collectors, event.entity)
 
             -- Add any player jammer radars in range
-            storage.castra = storage.castra or {}
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
-            storage.castra.jammers = storage.castra.jammers or {}
             for _, jammer in pairs(storage.castra.jammers) do
                 add_jammer_to_data_collector(event.entity, jammer)
             end
         end
 
-        -- Add player jammer-radars to data collector        
+        -- Add player jammer-radars to data collector
         if event.entity.name == "jammer-radar" and event.entity.force.name == "player" then
-            storage.castra = storage.castra or {}
-            storage.castra.jammers = storage.castra.jammers or {}
             table.insert(storage.castra.jammers, event.entity)
 
             -- Find enemy data collectors in box range
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
-            local dataCollectors = storage.castra.dataCollectors or {}
-            for _, dataCollector in pairs(dataCollectors) do
+            for _, dataCollector in pairs(storage.castra.dataCollectors) do
                 add_jammer_to_data_collector(dataCollector, event.entity)
             end
 
-            local jammedDataCollectors = storage.castra.jammed_data_collectors or {}
-            for _, dataCollector in pairs(jammedDataCollectors) do
+            for _, dataCollector in pairs(storage.castra.jammed_data_collectors) do
                 add_jammer_to_data_collector(dataCollector, event.entity)
             end
         end
@@ -776,9 +750,9 @@ local function destroyed_event(event)
     if not event.entity or not event.entity.valid then
         return
     end
+    castra_storage.ensure()
 
     if event.entity.name == "combat-roboport" then
-        storage.castra.combat_roboports = storage.castra.combat_roboports or {}
         for i = #storage.castra.combat_roboports, 1, -1 do
             if storage.castra.combat_roboports[i] == event.entity then
                 table.remove(storage.castra.combat_roboports, i)
@@ -787,9 +761,6 @@ local function destroyed_event(event)
     end
     if event.entity.surface.name == "castra" then
         if event.entity.name == "data-collector" and event.entity.force.name == "enemy" then
-            storage.castra = storage.castra or {}
-            storage.castra.capture_failures = storage.castra.capture_failures or {}
-            storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
             storage.castra.capture_failures[event.entity.unit_number] = nil
 
             local collector_position = collector_position_key(event.entity)
@@ -809,7 +780,6 @@ local function destroyed_event(event)
                 storage.castra.player_collector_positions[collector_position] = nil
             end
 
-            storage.castra.dataCollectors = storage.castra.dataCollectors or {}
             for i = #storage.castra.dataCollectors, 1, -1 do
                 if storage.castra.dataCollectors[i] == event.entity then
                     table.remove(storage.castra.dataCollectors, i)
@@ -817,16 +787,13 @@ local function destroyed_event(event)
             end
 
             -- Clear other data collector storage for this entity
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
             storage.castra.data_collectors_jammers[event.entity.unit_number] = nil
 
             -- Clear pollution storage for this entity
-            storage.castra.dataCollectorsPollution = storage.castra.dataCollectorsPollution or {}
             storage.castra.dataCollectorsPollution[event.entity.unit_number] = nil
         end
 
         if (event.entity.name == "jammed-data-collector" or event.entity.name == "player-jammed-data-collector") and event.entity.force.name == "player" then
-            storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
             for i = #storage.castra.jammed_data_collectors, 1, -1 do
                 if storage.castra.jammed_data_collectors[i] == event.entity then
                     table.remove(storage.castra.jammed_data_collectors, i)
@@ -834,7 +801,6 @@ local function destroyed_event(event)
             end
 
             -- Clear other data collector storage for this entity
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
             storage.castra.jammed_data_collectors_jammers[event.entity.unit_number] = nil
 
             if event.buffer then
@@ -846,7 +812,6 @@ local function destroyed_event(event)
         end
 
         if event.entity.name == "jammer-radar" and event.entity.force.name == "player" then
-            storage.castra.jammers = storage.castra.jammers or {}
             for i = #storage.castra.jammers, 1, -1 do
                 if storage.castra.jammers[i] == event.entity then
                     table.remove(storage.castra.jammers, i)
@@ -854,7 +819,6 @@ local function destroyed_event(event)
             end
 
             -- Remove this jammer from all data collectors and jammed data collectors
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
             for _, jammers in pairs(storage.castra.data_collectors_jammers) do
                 for i = #jammers, 1, -1 do
                     if jammers[i] == event.entity then
@@ -863,7 +827,6 @@ local function destroyed_event(event)
                 end
             end
 
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
             for _, jammers in pairs(storage.castra.jammed_data_collectors_jammers) do
                 for i = #jammers, 1, -1 do
                     if jammers[i] == event.entity then
@@ -878,8 +841,7 @@ end
 script.on_event(defines.events.on_entity_died, function(event)
     if event.entity and event.entity.valid and event.entity.surface.name == "castra"
         and event.entity.name == "player-jammed-data-collector" and event.entity.force.name == "player" then
-        storage.castra = storage.castra or {}
-        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+        castra_storage.ensure()
         storage.castra.player_collector_positions[collector_position_key(event.entity)] = true
     end
     destroyed_event(event)
@@ -970,12 +932,6 @@ local function jammer_updates(event)
             return
         end
 
-        storage.castra = storage.castra or {}
-        storage.castra.dataCollectors = storage.castra.dataCollectors or {}
-        storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
-        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
-        storage.castra.capture_failures = storage.castra.capture_failures or {}
-
         -- Convert 1 data collector to jammed-data-collector
         if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
             -- destroyed_event removes the captured collector from this list
@@ -1032,249 +988,8 @@ local function jammer_updates(event)
     end
 end
 
--- Castra 0.9.5 and an old razi-protocol migration removed Krastorio 2's hidden turrets.
--- The check runs on every mod configuration change because the razi-protocol one can still run on an old save.
--- Rebuilding runs on the first tick, after all mods, including Krastorio 2, finish their on_configuration_changed
--- handlers. If no buildings are missing their turrets, nothing changes.
-local k2_parts = {
-    ["kr-planetary-teleporter"] = { part = "kr-planetary-teleporter-turret", offset_y = 1.15 },
-    ["kr-tesla-coil"] = { part = "kr-tesla-coil-turret", offset_y = 0 },
-}
-
----@param surface LuaSurface
----@param entity LuaEntity
----@param part_spec { part: string, offset_y: number }
----@return boolean
-local function has_k2_part(surface, entity, part_spec)
-    return surface.count_entities_filtered {
-        name = part_spec.part,
-        position = { entity.position.x, entity.position.y + part_spec.offset_y },
-        radius = 0.5,
-    } > 0
-end
-
----@param surface LuaSurface
----@param snap table
----@return boolean
-local function drop_k2_building(surface, snap)
-    if snap.new_entity and snap.new_entity.valid then
-        snap.new_entity.destroy { raise_destroy = true }
-        if snap.new_entity.valid then
-            log("castra-prime: could not remove " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
-            return false
-        end
-    end
-    local entity_prototype = prototypes.entity[snap.name]
-    local place_items = entity_prototype and entity_prototype.items_to_place_this
-    local item = place_items and place_items[1] and place_items[1].name
-    if not item then
-        log("castra-prime: could not drop item for " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
-        return false
-    end
-    local spilled = surface.spill_item_stack {
-        position = snap.position,
-        stack = { name = item, count = 1, quality = snap.quality },
-        allow_belts = false,
-    }
-    if not spilled or #spilled == 0 then
-        log("castra-prime: could not drop item for " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
-        return false
-    end
-    return true
-end
-
-local function rebuild_k2_buildings()
-    storage.castra.rebuild_k2_buildings = nil
-    local surface = game.surfaces["castra"]
-    if not surface then return end
-
-    local candidates = {}
-    for name, part_spec in pairs(k2_parts) do
-        if prototypes.entity[name] and prototypes.entity[part_spec.part] then
-            for _, entity in pairs(surface.find_entities_filtered { name = name }) do
-                if entity.valid and not has_k2_part(surface, entity, part_spec) then
-                    candidates[#candidates + 1] = { entity = entity, part_spec = part_spec }
-                end
-            end
-        end
-    end
-
-    local snapshots = {}
-    for _, candidate in ipairs(candidates) do
-        local entity = candidate.entity
-        local position = entity.position
-        local snap = {
-            entity = entity,
-            name = entity.name,
-            position = { position.x, position.y },
-            direction = entity.direction,
-            quality = entity.quality.name,
-            force = entity.force,
-            unit_number = entity.unit_number,
-            energy = entity.energy,
-            health = entity.health,
-            last_user = entity.last_user,
-            to_be_deconstructed = entity.to_be_deconstructed(),
-            part_spec = candidate.part_spec,
-        }
-        local upgrade_target, upgrade_quality = entity.get_upgrade_target()
-        if upgrade_target then
-            snap.upgrade_target = upgrade_target.name
-            snap.upgrade_quality = upgrade_quality and upgrade_quality.name
-        end
-        if snap.name == "kr-planetary-teleporter" then
-            local control_behavior = entity.get_control_behavior()
-            if control_behavior then
-                snap.control_behavior = {
-                    output_signal = control_behavior.output_signal,
-                    read_charge = control_behavior.read_charge,
-                }
-            end
-        end
-        snap.wires = {}
-        for connector_id, connector in pairs(entity.get_wire_connectors(false)) do
-            for _, connection in pairs(connector.connections) do
-                local target_entity = connection.target.owner
-                snap.wires[#snap.wires + 1] = {
-                    connector_id = connector_id,
-                    target_entity = target_entity,
-                    target_unit_number = target_entity.unit_number,
-                    target_connector_id = connection.target.wire_connector_id,
-                    origin = connection.origin,
-                }
-            end
-        end
-        snapshots[#snapshots + 1] = snap
-    end
-
-    local to_rebuild = {}
-    for _, snap in ipairs(snapshots) do
-        if snap.entity.valid then
-            local destroyed = snap.entity.destroy { raise_destroy = true }
-            if destroyed and not snap.entity.valid then
-                to_rebuild[#to_rebuild + 1] = snap
-            end
-        end
-    end
-
-    local rebuilt = {}
-    for _, snap in ipairs(to_rebuild) do
-        snap.rebuild_attempted = true
-        local new_entity = surface.create_entity {
-            name = snap.name,
-            position = snap.position,
-            direction = snap.direction,
-            quality = snap.quality,
-            force = snap.force,
-            create_build_effect_smoke = false,
-            preserve_ghosts_and_corpses = true,
-            raise_built = true,
-        }
-        snap.new_entity = new_entity
-        if new_entity and new_entity.valid and has_k2_part(surface, new_entity, snap.part_spec) then
-            if snap.unit_number then
-                rebuilt[snap.unit_number] = new_entity
-            end
-        else
-            snap.drop_succeeded = drop_k2_building(surface, snap)
-            snap.failure_handled = true
-        end
-    end
-
-    for _, snap in ipairs(to_rebuild) do
-        local new_entity = snap.new_entity
-        if new_entity and new_entity.valid then
-            new_entity.energy = snap.energy
-        end
-        if new_entity and new_entity.valid and snap.health ~= nil then
-            new_entity.health = snap.health
-        end
-        if new_entity and new_entity.valid and snap.last_user and snap.last_user.valid then
-            new_entity.last_user = snap.last_user
-        end
-        if new_entity and new_entity.valid and snap.to_be_deconstructed then
-            local ordered = new_entity.order_deconstruction(snap.force)
-            if not ordered then
-                log("castra-prime: failed to restore deconstruction order for " .. snap.name)
-            end
-        end
-        if new_entity and new_entity.valid and snap.upgrade_target then
-            local ordered = new_entity.order_upgrade {
-                force = snap.force,
-                target = { name = snap.upgrade_target, quality = snap.upgrade_quality },
-            }
-            if not ordered then
-                log("castra-prime: failed to restore upgrade order for " .. snap.name)
-            end
-        end
-        if new_entity and new_entity.valid and snap.control_behavior then
-            local control_behavior = new_entity.get_or_create_control_behavior()
-            if new_entity.valid and control_behavior then
-                control_behavior.output_signal = snap.control_behavior.output_signal
-                control_behavior.read_charge = snap.control_behavior.read_charge
-            end
-        end
-    end
-
-    for _, snap in ipairs(to_rebuild) do
-        local new_entity = snap.new_entity
-        if new_entity and new_entity.valid then
-            for _, wire in ipairs(snap.wires) do
-                local target = rebuilt[wire.target_unit_number]
-                if not target and wire.target_entity.valid then
-                    target = wire.target_entity
-                end
-                if target and target.valid and new_entity.valid then
-                    local source = new_entity.get_wire_connectors(true)[wire.connector_id]
-                    local target_connector = target.get_wire_connectors(true)[wire.target_connector_id]
-                    if source and target_connector then
-                        if new_entity.valid and target.valid then
-                            local connected = source.connect_to(target_connector, false, wire.origin)
-                            if not connected and not source.is_connected_to(target_connector, wire.origin) then
-                                log("castra-prime: failed to restore wire for " .. snap.name)
-                            end
-                        end
-                    else
-                        log("castra-prime: missing wire connector while restoring " .. snap.name)
-                    end
-                else
-                    log("castra-prime: lost a wire of " .. snap.name .. " to a building that was not rebuilt")
-                end
-            end
-        end
-    end
-
-    local rebuilt_count = 0
-    local failed = 0
-    for _, snap in ipairs(snapshots) do
-        local success = snap.new_entity and snap.new_entity.valid and has_k2_part(surface, snap.new_entity, snap.part_spec)
-        local gps = string.format("[gps=%s,%s,castra]", snap.position[1], snap.position[2])
-        if success then
-            rebuilt_count = rebuilt_count + 1
-            if snap.name == "kr-planetary-teleporter" then
-                snap.force.print { "castra-message.k2-teleporter-rebuilt", gps }
-            end
-        else
-            failed = failed + 1
-            if snap.rebuild_attempted and not snap.failure_handled then
-                snap.drop_succeeded = drop_k2_building(surface, snap)
-                snap.failure_handled = true
-            elseif not snap.rebuild_attempted then
-                log("castra-prime: could not remove " .. snap.name .. " at " .. snap.position[1] .. ", " .. snap.position[2])
-            end
-            if snap.drop_succeeded then
-                snap.force.print { "castra-message.k2-building-rebuild-failed", gps }
-            end
-        end
-    end
-
-    if #snapshots > 0 then
-        log("castra-prime: rebuilt " .. rebuilt_count .. " Krastorio 2 buildings on Castra, " .. failed .. " failed")
-    end
-end
-
 script.on_configuration_changed(function()
-    take_original_storage()
+    castra_storage.ensure()
 
     -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
     -- magazines after its realistic weapons are turned off
@@ -1305,24 +1020,36 @@ script.on_configuration_changed(function()
         storage.castra.tank_orders_reset = true
     end
 
-    local has_k2_buildings = false
-    for name in pairs(k2_parts) do
-        if prototypes.entity[name] then
-            has_k2_buildings = true
-            break
-        end
+    krastorio_buildings.schedule_rebuild()
+end)
+
+script.on_event(defines.events.on_research_finished, function(event)
+    if event.research.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
     end
-    if has_k2_buildings and game.surfaces["castra"] then
-        storage.castra = storage.castra or {}
-        storage.castra.rebuild_k2_buildings = true
+end)
+
+script.on_event(defines.events.on_research_reversed, function(event)
+    if event.research.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
+    end
+end)
+
+script.on_event(defines.events.on_technology_effects_reset, function(event)
+    if event.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
+    end
+end)
+
+script.on_event(defines.events.on_force_reset, function(event)
+    if event.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
     end
 end)
 
 -- on_tick for updating the combat roboport storage
 script.on_event(defines.events.on_tick, function(event)
-    if storage.castra and storage.castra.rebuild_k2_buildings then
-        rebuild_k2_buildings()
-    end
+    krastorio_buildings.rebuild_if_scheduled()
     update_castra_research_progress(event)
     on_tick_update_data_collectors(event)
     update_combat_roboports(event)
@@ -1373,9 +1100,8 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
 
         local enemy_force = game.forces["enemy"]
         local research_speed = math.floor(get_castra_research_speed() * 100) / 100
-        local current_research_progress = 0
         if enemy_force.current_research then
-            current_research_progress = math.floor(enemy_force.research_progress * 10000) / 100
+            local current_research_progress = math.floor(enemy_force.research_progress * 10000) / 100
             player.print { "castra-message.research-current", technology_tag(enemy_force.current_research),
                 current_research_progress, research_speed }
         elseif storage.castra and storage.castra.trigger_research
@@ -1390,9 +1116,12 @@ end)
 
 -- Usage: /castra-spawn-base (admin only)
 commands.add_command("castra-spawn-base", "[DEBUG] Spawn an enemy base at your position on Castra", function(event)
-    local player = game.players[event.player_index]
-    if not player.admin then
-        player.print("This command requires admin privileges.")
+    local player, permitted = get_command_player(event)
+    if not permitted then
+        return
+    end
+    if not player then
+        print_command_result(nil, { "castra-message.command-needs-player" })
         return
     end
     if not player.surface or player.surface.name ~= "castra" then
@@ -1404,7 +1133,7 @@ commands.add_command("castra-spawn-base", "[DEBUG] Spawn an enemy base at your p
     base_gen.create_enemy_base(area)
 
     -- Provide infinite power for testing so electric turrets actually fire
-    local substation = player.surface.create_entity { name = "substation", position = { x = pos.x + 4, y = pos.y + 4 }, force = "enemy", raise_built = true }
+    player.surface.create_entity { name = "substation", position = { x = pos.x + 4, y = pos.y + 4 }, force = "enemy", raise_built = true }
     local eei = player.surface.create_entity { name = "electric-energy-interface", position = { x = pos.x + 4, y = pos.y + 6 }, force = "enemy", raise_built = true }
     if eei then
         eei.power_production = 10000000  -- 10 MW, more than enough
@@ -1441,9 +1170,8 @@ end
 
 -- Usage: /castra-research-status (admin only)
 commands.add_command("castra-research-status", "[DEBUG] Show enemy military research levels", function(event)
-    local player = game.players[event.player_index]
-    if not player.admin then
-        player.print("This command requires admin privileges.")
+    local player, permitted = get_command_player(event)
+    if not permitted then
         return
     end
     local force = game.forces["enemy"]
@@ -1466,42 +1194,32 @@ commands.add_command("castra-research-status", "[DEBUG] Show enemy military rese
             table.insert(lines, string.format("  %s: (not in this modset)", entry.label))
         end
     end
-    player.print(table.concat(lines, "\n"))
+    print_command_result(player, table.concat(lines, "\n"))
 end)
 
 -- Usage: /castra-debug
 commands.add_command("castra-debug", "Print Castra Prime debug info", function(event)
-    local player = game.players[event.player_index]
+    local player, permitted = get_command_player(event)
+    if not permitted then
+        return
+    end
     if not storage.castra then
-        player.print("storage.castra is nil - mod not yet initialized")
+        print_command_result(player, "storage.castra is nil - mod not yet initialized")
         return
     end
     if not storage.castra.enemy then
-        player.print("storage.castra.enemy is nil - cache not yet built")
+        print_command_result(player, "storage.castra.enemy is nil - cache not yet built")
         return
     end
-    player.print("=== Castra enemy capabilities ===")
-    player.print(serpent.block(storage.castra.enemy))
-    player.print("Data collectors tracked: " .. #(storage.castra.dataCollectors or {}))
-    player.print("Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
+    print_command_result(player, "=== Castra enemy capabilities ===")
+    print_command_result(player, serpent.block(storage.castra.enemy))
+    print_command_result(player, "Data collectors tracked: " .. #(storage.castra.dataCollectors or {}))
+    print_command_result(player, "Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
 end)
 
----@param player LuaPlayer?
----@param message LocalisedString
-local function print_command_result(player, message)
-    if player then
-        player.print(message)
-    else
-        localised_print(message)
-        rcon.print(message)
-    end
-end
-
 commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help" }, function(event)
-    local player = event.player_index and game.players[event.player_index]
-
-    if player and not player.admin then
-        print_command_result(player, { "castra-message.trim-turrets-admin" })
+    local player, permitted = get_command_player(event)
+    if not permitted then
         return
     end
     if not item_cache.castra_exists() then
@@ -1532,10 +1250,8 @@ commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help"
 end)
 
 commands.add_command("castra-remove-banned", { "castra-message.remove-banned-help" }, function(event)
-    local player = event.player_index and game.players[event.player_index]
-
-    if player and not player.admin then
-        print_command_result(player, { "castra-message.trim-turrets-admin" })
+    local player, permitted = get_command_player(event)
+    if not permitted then
         return
     end
 

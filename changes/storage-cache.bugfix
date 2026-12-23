@@ -1,0 +1,2 @@
+Fixed a crash when another mod places a combat roboport at the very start of a game
+Castra enemies use technologies that another mod unlocks for them without reloading the save

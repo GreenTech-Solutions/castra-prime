@@ -33,7 +33,7 @@ data:extend({
         icons = {
             {
                 icon = "__castra-prime-assets__/graphics/fusion-reactor/fusion-reactor-icon.png"
-            },            
+            },
             {
                 icon = "__castra-prime-assets__/graphics/fusion-reactor/fusion-reactor-icon.png",
                 tint = { r = 0.5, g = 0.1, b = 0.5, a = 0.3 }

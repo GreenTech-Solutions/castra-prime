@@ -1,4 +1,4 @@
-﻿data:extend({    
+﻿data:extend({
   {
     type = "recipe-category",
     name = "castra-crafting"
@@ -382,7 +382,7 @@ data:extend(
         {type="item", name="engine-unit", amount=20},
         {type="item", name="gunpowder", amount=100}
       },
-      results = {{type="item", name="forge", amount=1}},      
+      results = {{type="item", name="forge", amount=1}},
       surface_conditions =
       {
         {
@@ -407,7 +407,7 @@ data:extend(
       },
       results = {{type="item", name="battlefield-science-pack", amount=10}},
       allow_productivity = true,
-      auto_recycle = false,      
+      auto_recycle = false,
       surface_conditions =
       {
         {
@@ -587,7 +587,7 @@ data:extend(
       subgroup = "castra-processes",
       order = "i[holmium-catalyzing]"
     },
-    {      
+    {
       type = "recipe",
       name = "energy-shield-mk3-equipment",
       enabled = false,

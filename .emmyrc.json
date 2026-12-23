@@ -19,10 +19,7 @@
       "need-check-nil",
       "param-type-mismatch",
       "generic-constraint-mismatch",
-      "missing-fields",
-      "undefined-field",
-      "call-non-callable",
-      "inject-field"
+      "missing-fields"
     ],
     "globals": [
       "pipecoverspictures",

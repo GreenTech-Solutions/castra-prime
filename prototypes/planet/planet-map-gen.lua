@@ -28,7 +28,7 @@ planet_map_gen.castra = function()
           ["red-desert-0"] = {},
           ["red-desert-1"] = {},
           ["red-desert-2"] = {},
-          ["red-desert-3"] = {}, 
+          ["red-desert-3"] = {},
           ["nuclear-ground"] = {},
           ["light-oil-ocean-deep"] = {}
         }

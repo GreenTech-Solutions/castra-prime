@@ -1,0 +1,3 @@
+Fixed a server crash when /castra-debug, /castra-research-status or /castra-spawn-base runs from the console
+Only admins can use /castra-debug
+Castra enemies drop a trigger technology that another mod has already unlocked or disabled for them

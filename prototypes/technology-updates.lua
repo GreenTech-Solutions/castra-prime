@@ -20,7 +20,7 @@ end
 -- promethium-science-pack recipe ingredients; see prototypes/recipe-updates.lua for those changes.
 if data.raw["technology"]["promethium-science-pack"] then
     if settings.startup["castra-prime-gates-progression"].value then
-        if data.raw["technology"]["promethium-science-pack"].unit and 
+        if data.raw["technology"]["promethium-science-pack"].unit and
            data.raw["technology"]["promethium-science-pack"].unit.ingredients then
             table.insert(data.raw["technology"]["promethium-science-pack"].unit.ingredients,
                 { "battlefield-science-pack", 1 })
@@ -30,10 +30,10 @@ if data.raw["technology"]["promethium-science-pack"] then
 end
 
 if settings.startup["castra-prime-gates-progression"].value then
-    if data.raw["technology"]["research-productivity"] and 
-       data.raw["technology"]["research-productivity"].unit and 
+    if data.raw["technology"]["research-productivity"] and
+       data.raw["technology"]["research-productivity"].unit and
        data.raw["technology"]["research-productivity"].unit.ingredients then
-        table.insert(data.raw["technology"]["research-productivity"].unit.ingredients, 
+        table.insert(data.raw["technology"]["research-productivity"].unit.ingredients,
             { "battlefield-science-pack", 1 })
     end
 end
