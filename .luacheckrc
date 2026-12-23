@@ -10,10 +10,6 @@ for _, name in ipairs({
 }) do
   read_globals[#read_globals + 1] = name
 end
--- Inherited code, left as it is until the code review of the mod: unused values, shadowing, whitespace
-for _, code in ipairs({ "211", "212", "213", "311", "421", "611", "612", "614" }) do
-  ignore[#ignore + 1] = code
-end
 -- research_progress, researched, enabled and saved_progress are writable, the std marks game read-only
 files["control.lua"] = { ignore = { "122" } }
 files["castra-cache.lua"] = { ignore = { "122" } }

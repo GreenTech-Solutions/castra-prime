@@ -43,7 +43,7 @@ local function add_walls(data_collector)
         return
     end
 
-    base_gen.build_enemy_wall(area, data_collector.position)
+    base_gen.build_enemy_wall(area)
 end
 
 local hyphen_to_underscore = config.hyphen_to_underscore
@@ -75,7 +75,7 @@ local function add_turrets(data_collector)
     end
 
     local powered = base_gen.place_turrets(data_collector.position, turret_type, config.MAX_TURRETS_PER_KIND - present)
-    base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), powered)
+    base_gen.place_power_poles(powered)
 end
 
 local function fill_turrets(data_collector)
@@ -160,7 +160,7 @@ local function add_solar(data_collector)
 
     local area = get_search_area(data_collector)
     base_gen.place_solar(area)
-    base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), find_missing_powered_entities(data_collector))
+    base_gen.place_power_poles(find_missing_powered_entities(data_collector))
 end
 
 local function add_roboport(data_collector)
@@ -170,7 +170,7 @@ local function add_roboport(data_collector)
 
     local area = get_search_area(data_collector)
     base_gen.place_roboport(area, data_collector.position)
-    base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), find_missing_powered_entities(data_collector))
+    base_gen.place_power_poles(find_missing_powered_entities(data_collector))
 end
 
 local function upgrade_quality(data_collector)

@@ -90,10 +90,10 @@ if settings.startup["castra-prime-nerf-enemy-bases"].value then
     if dc then
         dc.max_health = dc.max_health * base_nerf_rate
         dc.healing_per_tick = dc.healing_per_tick * base_nerf_rate
-        
+
         for _, resistance in ipairs(dc.resistances) do
-            if resistance.type == "physical" or 
-               resistance.type == "explosion" or 
+            if resistance.type == "physical" or
+               resistance.type == "explosion" or
                resistance.type == "laser" then
                 if resistance.decrease then
                     resistance.decrease = resistance.decrease * base_nerf_rate

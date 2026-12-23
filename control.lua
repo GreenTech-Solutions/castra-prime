@@ -71,7 +71,7 @@ script.on_event(defines.events.on_chunk_generated, function(event)
 
         -- Select 3 random tiles and remove decorations around it in 16 radius
         if #invalidTiles > 0 then
-            for i = 1, 3 do
+            for _ = 1, 3 do
                 local randomTile = invalidTiles[math.random(1, #invalidTiles)]
                 surface.destroy_decoratives { area = { { x = randomTile.position.x - 16, y = randomTile.position.y - 16 },
                     { x = randomTile.position.x + 16, y = randomTile.position.y + 16 } } }
@@ -114,7 +114,7 @@ local function on_data_collector_item_spawned(event)
     end
 
     -- Pick the lowest between the spawner quality and the player quality
-    local quality = nil
+    local quality
     if event.spawner.quality.level < player_quality_tier.level then
         quality = base_gen.select_random_quality_max(event.spawner.quality)
     else
@@ -264,6 +264,7 @@ local function on_tick_update_data_collectors(event)
         end
 
         local surface = game.surfaces["castra"]
+        ---@type LuaEntity
         local collector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
 
         local tanks = surface.find_entities_filtered { name = "castra-enemy-tank", area = { { collector.position.x - 100, collector.position.y - 100 }, { collector.position.x + 100, collector.position.y + 100 } } }
@@ -615,7 +616,7 @@ local function update_combat_roboports(event)
 
                 if combat_robot then
                     -- Spawn 5 + quality combat robots
-                    for i = 1, 5 + roboport.quality.level do
+                    for _ = 1, 5 + roboport.quality.level do
                 -- Randomize the position
                         local pos = {
                             x = roboport.position.x +
@@ -659,11 +660,11 @@ local function add_jammer_to_data_collector(data_collector, jammer)
     end
 
     local is_jammer_data_collector = data_collector.name == "jammed-data-collector" or data_collector.name == "player-jammed-data-collector"
-    
+
     -- Account for data collector's size
     local range = get_jamming_range(jammer.quality) + 3
     if data_collector.valid and math.abs(data_collector.position.x - jammer.position.x) <= range and math.abs(data_collector.position.y - jammer.position.y) <= range then
-        local jammers = {}
+        local jammers
         if is_jammer_data_collector then
             jammers = storage.castra.jammed_data_collectors_jammers[data_collector.unit_number] or {}
         else
@@ -705,7 +706,7 @@ local function built_event(event)
             end
         end
 
-        -- Add player jammer-radars to data collector        
+        -- Add player jammer-radars to data collector
         if event.entity.name == "jammer-radar" and event.entity.force.name == "player" then
             table.insert(storage.castra.jammers, event.entity)
 
@@ -1099,9 +1100,8 @@ script.on_event(defines.events.on_lua_shortcut, function(event)
 
         local enemy_force = game.forces["enemy"]
         local research_speed = math.floor(get_castra_research_speed() * 100) / 100
-        local current_research_progress = 0
         if enemy_force.current_research then
-            current_research_progress = math.floor(enemy_force.research_progress * 10000) / 100
+            local current_research_progress = math.floor(enemy_force.research_progress * 10000) / 100
             player.print { "castra-message.research-current", technology_tag(enemy_force.current_research),
                 current_research_progress, research_speed }
         elseif storage.castra and storage.castra.trigger_research
@@ -1133,7 +1133,7 @@ commands.add_command("castra-spawn-base", "[DEBUG] Spawn an enemy base at your p
     base_gen.create_enemy_base(area)
 
     -- Provide infinite power for testing so electric turrets actually fire
-    local substation = player.surface.create_entity { name = "substation", position = { x = pos.x + 4, y = pos.y + 4 }, force = "enemy", raise_built = true }
+    player.surface.create_entity { name = "substation", position = { x = pos.x + 4, y = pos.y + 4 }, force = "enemy", raise_built = true }
     local eei = player.surface.create_entity { name = "electric-energy-interface", position = { x = pos.x + 4, y = pos.y + 6 }, force = "enemy", raise_built = true }
     if eei then
         eei.power_production = 10000000  -- 10 MW, more than enough

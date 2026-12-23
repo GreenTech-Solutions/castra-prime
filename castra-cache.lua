@@ -7,7 +7,7 @@ local config = require("castra-config")
 
 local power_pole_tiers = {
     "small-electric-pole",
-    "medium-electric-pole", 
+    "medium-electric-pole",
     "big-electric-pole",
     "substation"
 }
@@ -64,7 +64,7 @@ end
 
 local function does_module_exist(module_type, tier)
     if tier == 1 then
-        -- Special case for tier 1 modules, which are not named with a number, 
+        -- Special case for tier 1 modules, which are not named with a number,
         -- but just in case, also check in the numbered version exists
         return prototypes.item[module_type] ~= nil or prototypes.item[module_type .. "-1"] ~= nil
     end
@@ -387,7 +387,7 @@ local function build_cache_if_needed()
     end
 end
 
-local function build_pollution_cache()    
+local function build_pollution_cache()
     castra_storage.ensure()
     if not castra_exists() then
         return
@@ -402,6 +402,7 @@ local function build_pollution_cache()
     if storage.castra.pollution_iterator > #storage.castra.dataCollectors then
         storage.castra.pollution_iterator = 1
     end
+    ---@type LuaEntity
     local dataCollector = storage.castra.dataCollectors[storage.castra.pollution_iterator]
     if dataCollector.valid then
         local pollution = 0

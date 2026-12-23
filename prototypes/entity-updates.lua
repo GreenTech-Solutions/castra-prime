@@ -15,7 +15,7 @@ local function set_data_emission_per_min(entity, amount)
     entity.energy_source = entity.energy_source or {}
     entity.energy_source.emissions_per_minute = entity.energy_source.emissions_per_minute or {}
     entity.energy_source.emissions_per_minute.data = amount
-    
+
     update_description(entity, tostring(amount))
 end
 

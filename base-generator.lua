@@ -70,7 +70,8 @@ local WALL_EXCLUDED_ENTITY_TYPES = {
     ["entity-ghost"] = true,
 }
 
-local function build_enemy_wall(chunk_area, pos)
+---@param chunk_area BoundingBox
+local function build_enemy_wall(chunk_area)
     item_cache.build_cache_if_needed()
     local wall_type = storage.castra.enemy.wall_tier or nil
     if not wall_type then
@@ -219,7 +220,7 @@ local function place_solar(chunk_area)
         local quality = select_random_quality()
 
         local created = false
-        for i = 1, math.random(2, 5) do
+        for _ = 1, math.random(2, 5) do
             local solar_panel_pos = surface.find_non_colliding_position("castra-enemy-solar-panel",
                 { pole_pos.x + math.random(-pole_range - 2, pole_range + 2), pole_pos.y +
                 math.random(-pole_range - 2, pole_range + 2) }, 8, 0.5, true)
@@ -270,7 +271,8 @@ end
 
 -- For each unpowered entity, places a pole nearby then draws a line of poles toward the
 -- nearest solar panel to bridge the gap to the power network.
-local function place_power_poles(chunk_area, powered_entities)
+---@param powered_entities LuaEntity[]?
+local function place_power_poles(powered_entities)
     item_cache.build_cache_if_needed()
     if not powered_entities or #powered_entities == 0 or not storage.castra.enemy.solar_panel then
         return
@@ -308,7 +310,7 @@ local function place_power_poles(chunk_area, powered_entities)
         end
 
         local pole_reach = prototypes.entity[enemy_power_type].get_max_wire_distance(quality)
-        
+
         -- Find where the solar panels are and add power poles to connect them
         local solar_panel = find_closest_entity({ area = { top_left = { entity.position.x - 50, entity.position.y - 50 }, bottom_right = { entity.position.x + 50, entity.position.y + 50 } }, type = "solar-panel", force = enemy_force }, power_pole_pos)
         if solar_panel then
@@ -317,7 +319,7 @@ local function place_power_poles(chunk_area, powered_entities)
             -- Rounded up with 2 tiles to spare, since a pole can land up to 3 tiles away from its spot
             local pole_count = math.max(1, math.ceil(pole_distance / (pole_reach - 2)))
             local pole_step = { x = math.floor((solar_panel.position.x - power_pole_pos.x) / pole_count), y = math.floor((solar_panel.position.y - power_pole_pos.y) / pole_count) }
-            
+
 
             for i = 1, pole_count do
                 local pole_pos_test = { x = power_pole_pos.x + pole_step.x * i, y = power_pole_pos.y + pole_step.y * i }
@@ -398,7 +400,7 @@ end
 ---@param type string?
 ---@param max_count uint?
 local function place_turrets(data_collector_pos, type, max_count)
-    local turret_types = nil
+    local turret_types
     if not type then
         -- Select a random turret type from the available turrets
         turret_types = { table.unpack(config.TURRET_TYPES) }
@@ -432,7 +434,7 @@ local function place_turrets(data_collector_pos, type, max_count)
     local flamethrower_orients = { defines.direction.east, defines.direction.north, defines.direction.west, defines.direction.south }
 
     -- Place a random number of turrets around the data-collector
-    for i = 1, math.min(math.random(1, 6), max_count or 6) do
+    for _ = 1, math.min(math.random(1, 6), max_count or 6) do
         local turret_pos = game.surfaces["castra"].find_non_colliding_position(get_enemy_variant(turret_type),
             { data_collector_pos.x + math.random(-8, 8), data_collector_pos.y + math.random(-8, 8) }, 8, 0.5, true)
         if turret_pos then
@@ -477,7 +479,7 @@ local function place_land_mines(data_collector_pos)
     local enemy_force = game.forces["enemy"]
 
     -- Place a ~20 land mines around the data collector within a range of 20
-    for i = 1, math.random(10, 30) do
+    for _ = 1, math.random(10, 30) do
         local land_mine_pos = surface.find_non_colliding_position("land-mine",
             { data_collector_pos.x + math.random(-20, 20), data_collector_pos.y + math.random(-20, 20) }, 8, 0.5, true)
         if land_mine_pos then
@@ -525,12 +527,12 @@ local function create_enemy_base(chunk_area)
             if roboport then
                 table.insert(powered_entities, roboport)
             end
-            place_power_poles(chunk_area, powered_entities)
+            place_power_poles(powered_entities)
         end
     end
 
     if math.random() < 0.5 then
-        build_enemy_wall(chunk_area, dataPos)
+        build_enemy_wall(chunk_area)
     end
 
     if math.random() < 0.4 then

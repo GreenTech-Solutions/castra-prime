@@ -5,16 +5,6 @@ require("__base__.prototypes.entity.biter-animations")
 local pipe_pic = require("__base__.prototypes.entity.assembler-pictures").assembler3pipepictures
 local pipecoverpic = pipecoverspictures()
 
-local box48 = { { -2.4, -2.4 }, { 2.4, 2.4 } }
-
-local box3 = { { -1.5, -1.5 }, { 1.5, 1.5 } }
-local box4 = { { -2, -2 }, { 2, 2 } }
-local box5 = { { -2.5, -2.5 }, { 2.5, 2.5 } }
-local box6 = { { -3, -3 }, { 3, 3 } }
-local box7 = { { -3.5, -3.5 }, { 3.5, 3.5 } }
-local box8 = { { -4, -4 }, { 4, 4 } }
-local box11 = { { -5.5, -5.5 }, { 5.5, 5.5 } }
-
 local function createDataCollectorSpawn(item_name, icon)
     return {
         type = "unit",
