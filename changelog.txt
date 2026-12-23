@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.13.0
+Date: 2026-12-23
+  Features:
+    - Space platforms above Castra show the planet below them
+    - Castra Prime requires Castra Prime Assets 1.2.0
+  Bugfixes:
+    - Fixed enemy power poles that were too far apart to connect
+    - Fixed a server crash when /castra-debug, /castra-research-status or /castra-spawn-base runs from the console
+    - Only admins can use /castra-debug
+    - Castra enemies drop a trigger technology that another mod has already unlocked or disabled for them
+    - Fixed a crash when another mod places a combat roboport at the very start of a game
+    - Castra enemies use technologies that another mod unlocks for them without reloading the save
+---------------------------------------------------------------------------------------------------
 Version: 0.12.1
 Date: 2026-12-23
   Bugfixes:
