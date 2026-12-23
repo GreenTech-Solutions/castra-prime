@@ -182,19 +182,6 @@ local function add_roboport(data_collector)
     base_gen.place_power_poles(get_search_area_size(data_collector, config.BASE_CHECK_RADIUS), find_missing_powered_entities(data_collector))
 end
 
-local function containsValue(array, value)
-    if not value then
-        return false
-    end
-
-    for _, v in ipairs(array) do
-        if v == value then
-            return true
-        end
-    end
-    return false
-end
-
 local function upgrade_quality(data_collector)
     item_cache.build_cache_if_needed()
     local random_quality = base_gen.select_random_quality()
@@ -215,7 +202,7 @@ local function upgrade_quality(data_collector)
         end
 
         -- Skip if not a valid entity
-        if not containsValue(valid_entities, entity.name) then
+        if not config.contains_value(valid_entities, entity.name) then
             goto continue
         end
 
@@ -254,8 +241,6 @@ local function upgrade_quality(data_collector)
                         new_inventory[1].transfer_stack(old_inventory[1])
                     end
                 elseif entity_name == "data-collector" then
-                    storage.castra = storage.castra or {}
-                    storage.castra.dataCollectorsPollution = storage.castra.dataCollectorsPollution or {}
                     storage.castra.dataCollectorsPollution[replacement.unit_number] = storage.castra.dataCollectorsPollution[entity.unit_number]
                 end
 

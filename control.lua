@@ -1,21 +1,15 @@
 local item_cache = require("castra-cache")
 local base_gen = require("base-generator")
 local base_upgrades = require("base-upgrades")
-local migrated_storage = require("migrated_storage")
-
-local function take_original_storage()
-    local old = migrated_storage.take({ "castra" })
-    if type(old) == "table" then
-        migrated_storage.adopt(old)
-    end
-end
+local castra_storage = require("castra-storage")
 
 script.on_init(function()
-    take_original_storage()
+    castra_storage.ensure()
 end)
 
 remote.add_interface("castra-prime", {
     set_enemy_ammo_types = function(category, ammo_list)
+        castra_storage.ensure()
         if type(category) ~= "string" then
             return false
         end
@@ -163,18 +157,9 @@ local function on_tick_update_data_collectors(event)
 
     -- Check for any wandering tanks and give them a random command
     if event.tick % 2000 == 1277 then
+        castra_storage.prune()
         if not item_cache.castra_exists() then
             return
-        end
-
-        storage.castra = storage.castra or {}
-        storage.castra.dataCollectors = storage.castra.dataCollectors or {}
-
-        -- Prune destroyed collectors so the list never contains stale references
-        for i = #storage.castra.dataCollectors, 1, -1 do
-            if not storage.castra.dataCollectors[i].valid then
-                table.remove(storage.castra.dataCollectors, i)
-            end
         end
 
         if #storage.castra.dataCollectors == 0 then
@@ -411,7 +396,6 @@ end
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
-        storage.castra = storage.castra or {}
         if not item_cache.castra_exists() then
             return
         end
@@ -596,9 +580,6 @@ end
 -- Every 5 seconds, for every combat roboport, check if there are any enemies nearby and spawn 5 combat robots
 local function update_combat_roboports(event)
     if event.tick % 300 == 274 then
-        storage.castra = storage.castra or {}
-        storage.castra.combat_roboports = storage.castra.combat_roboports or {}
-
         -- Loop through all combat roboports
         for _, roboport in pairs(storage.castra.combat_roboports) do
             if not roboport.valid then
@@ -693,34 +674,24 @@ local function built_event(event)
     if not event.entity or not event.entity.valid then
         return
     end
+    castra_storage.ensure()
     if event.entity.name == "combat-roboport" then
-        storage.castra.combat_roboports = storage.castra.combat_roboports or {}
         table.insert(storage.castra.combat_roboports, event.entity)
     end
     if event.entity.surface.name == "castra" then
         if event.entity.name == "data-collector" and event.entity.force.name == "enemy" then
-            storage.castra.dataCollectors = storage.castra.dataCollectors or {}
             table.insert(storage.castra.dataCollectors, event.entity)
 
             -- Add any player jammer radars in range
-            storage.castra = storage.castra or {}
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
-            storage.castra.jammers = storage.castra.jammers or {}
             for _, jammer in pairs(storage.castra.jammers) do
                 add_jammer_to_data_collector(event.entity, jammer)
             end
         end
 
         if (event.entity.name == "jammed-data-collector" or event.entity.name == "player-jammed-data-collector") and event.entity.force.name == "player" then
-            storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
             table.insert(storage.castra.jammed_data_collectors, event.entity)
 
             -- Add any player jammer radars in range
-            storage.castra = storage.castra or {}
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
-            storage.castra.jammers = storage.castra.jammers or {}
             for _, jammer in pairs(storage.castra.jammers) do
                 add_jammer_to_data_collector(event.entity, jammer)
             end
@@ -728,20 +699,14 @@ local function built_event(event)
 
         -- Add player jammer-radars to data collector        
         if event.entity.name == "jammer-radar" and event.entity.force.name == "player" then
-            storage.castra = storage.castra or {}
-            storage.castra.jammers = storage.castra.jammers or {}
             table.insert(storage.castra.jammers, event.entity)
 
             -- Find enemy data collectors in box range
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
-            local dataCollectors = storage.castra.dataCollectors or {}
-            for _, dataCollector in pairs(dataCollectors) do
+            for _, dataCollector in pairs(storage.castra.dataCollectors) do
                 add_jammer_to_data_collector(dataCollector, event.entity)
             end
 
-            local jammedDataCollectors = storage.castra.jammed_data_collectors or {}
-            for _, dataCollector in pairs(jammedDataCollectors) do
+            for _, dataCollector in pairs(storage.castra.jammed_data_collectors) do
                 add_jammer_to_data_collector(dataCollector, event.entity)
             end
         end
@@ -776,9 +741,9 @@ local function destroyed_event(event)
     if not event.entity or not event.entity.valid then
         return
     end
+    castra_storage.ensure()
 
     if event.entity.name == "combat-roboport" then
-        storage.castra.combat_roboports = storage.castra.combat_roboports or {}
         for i = #storage.castra.combat_roboports, 1, -1 do
             if storage.castra.combat_roboports[i] == event.entity then
                 table.remove(storage.castra.combat_roboports, i)
@@ -787,9 +752,6 @@ local function destroyed_event(event)
     end
     if event.entity.surface.name == "castra" then
         if event.entity.name == "data-collector" and event.entity.force.name == "enemy" then
-            storage.castra = storage.castra or {}
-            storage.castra.capture_failures = storage.castra.capture_failures or {}
-            storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
             storage.castra.capture_failures[event.entity.unit_number] = nil
 
             local collector_position = collector_position_key(event.entity)
@@ -809,7 +771,6 @@ local function destroyed_event(event)
                 storage.castra.player_collector_positions[collector_position] = nil
             end
 
-            storage.castra.dataCollectors = storage.castra.dataCollectors or {}
             for i = #storage.castra.dataCollectors, 1, -1 do
                 if storage.castra.dataCollectors[i] == event.entity then
                     table.remove(storage.castra.dataCollectors, i)
@@ -817,16 +778,13 @@ local function destroyed_event(event)
             end
 
             -- Clear other data collector storage for this entity
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
             storage.castra.data_collectors_jammers[event.entity.unit_number] = nil
 
             -- Clear pollution storage for this entity
-            storage.castra.dataCollectorsPollution = storage.castra.dataCollectorsPollution or {}
             storage.castra.dataCollectorsPollution[event.entity.unit_number] = nil
         end
 
         if (event.entity.name == "jammed-data-collector" or event.entity.name == "player-jammed-data-collector") and event.entity.force.name == "player" then
-            storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
             for i = #storage.castra.jammed_data_collectors, 1, -1 do
                 if storage.castra.jammed_data_collectors[i] == event.entity then
                     table.remove(storage.castra.jammed_data_collectors, i)
@@ -834,7 +792,6 @@ local function destroyed_event(event)
             end
 
             -- Clear other data collector storage for this entity
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
             storage.castra.jammed_data_collectors_jammers[event.entity.unit_number] = nil
 
             if event.buffer then
@@ -846,7 +803,6 @@ local function destroyed_event(event)
         end
 
         if event.entity.name == "jammer-radar" and event.entity.force.name == "player" then
-            storage.castra.jammers = storage.castra.jammers or {}
             for i = #storage.castra.jammers, 1, -1 do
                 if storage.castra.jammers[i] == event.entity then
                     table.remove(storage.castra.jammers, i)
@@ -854,7 +810,6 @@ local function destroyed_event(event)
             end
 
             -- Remove this jammer from all data collectors and jammed data collectors
-            storage.castra.data_collectors_jammers = storage.castra.data_collectors_jammers or {}
             for _, jammers in pairs(storage.castra.data_collectors_jammers) do
                 for i = #jammers, 1, -1 do
                     if jammers[i] == event.entity then
@@ -863,7 +818,6 @@ local function destroyed_event(event)
                 end
             end
 
-            storage.castra.jammed_data_collectors_jammers = storage.castra.jammed_data_collectors_jammers or {}
             for _, jammers in pairs(storage.castra.jammed_data_collectors_jammers) do
                 for i = #jammers, 1, -1 do
                     if jammers[i] == event.entity then
@@ -878,8 +832,7 @@ end
 script.on_event(defines.events.on_entity_died, function(event)
     if event.entity and event.entity.valid and event.entity.surface.name == "castra"
         and event.entity.name == "player-jammed-data-collector" and event.entity.force.name == "player" then
-        storage.castra = storage.castra or {}
-        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
+        castra_storage.ensure()
         storage.castra.player_collector_positions[collector_position_key(event.entity)] = true
     end
     destroyed_event(event)
@@ -969,12 +922,6 @@ local function jammer_updates(event)
         if not item_cache.castra_exists() then
             return
         end
-
-        storage.castra = storage.castra or {}
-        storage.castra.dataCollectors = storage.castra.dataCollectors or {}
-        storage.castra.jammed_data_collectors = storage.castra.jammed_data_collectors or {}
-        storage.castra.player_collector_positions = storage.castra.player_collector_positions or {}
-        storage.castra.capture_failures = storage.castra.capture_failures or {}
 
         -- Convert 1 data collector to jammed-data-collector
         if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
@@ -1274,7 +1221,7 @@ local function rebuild_k2_buildings()
 end
 
 script.on_configuration_changed(function()
-    take_original_storage()
+    castra_storage.ensure()
 
     -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
     -- magazines after its realistic weapons are turned off
@@ -1313,8 +1260,31 @@ script.on_configuration_changed(function()
         end
     end
     if has_k2_buildings and game.surfaces["castra"] then
-        storage.castra = storage.castra or {}
         storage.castra.rebuild_k2_buildings = true
+    end
+end)
+
+script.on_event(defines.events.on_research_finished, function(event)
+    if event.research.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
+    end
+end)
+
+script.on_event(defines.events.on_research_reversed, function(event)
+    if event.research.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
+    end
+end)
+
+script.on_event(defines.events.on_technology_effects_reset, function(event)
+    if event.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
+    end
+end)
+
+script.on_event(defines.events.on_force_reset, function(event)
+    if event.force.name == "enemy" then
+        item_cache.mark_enemy_data_outdated()
     end
 end)
 

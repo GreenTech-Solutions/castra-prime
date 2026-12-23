@@ -2,7 +2,8 @@ local function castra_exists()
     return game.surfaces["castra"] ~= nil
 end
 
-local has_item_cache = nil
+local castra_storage = require("castra-storage")
+local config = require("castra-config")
 
 local power_pole_tiers = {
     "small-electric-pole",
@@ -19,32 +20,19 @@ local combat_robot_tiers = {
     "destroyer-capsule"
 }
 
-function containsValue(array, value)
-    if not array or not value then
-        return false
-    end
-
-    for _, v in ipairs(array) do
-        if v == value then
-            return true
-        end
-    end
-    return false
-end
-
 local get_banned_technologies
 
 local function update_item_cache()
-    has_item_cache = {}
+    storage.castra.enemy_items = {}
     for _, recipe in pairs(game.forces["enemy"].recipes) do
-        if (recipe.categories and containsValue(recipe.categories, "recycling")) or recipe.hidden then
+        if (recipe.categories and config.contains_value(recipe.categories, "recycling")) or recipe.hidden then
             goto skip_item_check
         end
 
         if recipe.enabled and recipe.products then
             for _, product in pairs(recipe.products) do
                 if product.name then
-                    has_item_cache[product.name] = true
+                    storage.castra.enemy_items[product.name] = true
                 end
             end
         end
@@ -61,19 +49,17 @@ local function update_item_cache()
             if effect.type == "unlock-recipe" then
                 local recipe = enemy_recipes[effect.recipe]
                 if recipe and not recipe.enabled then
-                    has_item_cache[effect.recipe] = nil
+                    storage.castra.enemy_items[effect.recipe] = nil
                 end
             end
         end
     end
 end
 
-local function has_castra_researched_item(item_name)
-    if not has_item_cache then
-        update_item_cache()
-    end
-
-    return has_item_cache[item_name]
+---@param item_name string
+---@return boolean
+local function is_item_available(item_name)
+    return storage.castra.enemy_items and storage.castra.enemy_items[item_name] or false
 end
 
 local function does_module_exist(module_type, tier)
@@ -125,7 +111,6 @@ local function get_sorted_ammo_types(category)
 end
 
 local function set_sorted_ammo_types(category, ammo_list)
-    storage.castra = storage.castra or {}
     storage.castra.compatibility = storage.castra.compatibility or {}
     storage.castra.compatibility.sorted_ammo_types = storage.castra.compatibility.sorted_ammo_types or {}
 
@@ -138,8 +123,8 @@ end
 local function get_module_tier(module_type)
     local tier = 0
     for i = 1, get_highest_module_tier(module_type) do
-        if (i == 1 and has_castra_researched_item(module_type)) or
-           has_castra_researched_item(module_type .. "-" .. i) then
+        if (i == 1 and is_item_available(module_type)) or
+           is_item_available(module_type .. "-" .. i) then
             tier = i
         end
     end
@@ -150,7 +135,7 @@ end
 local function get_best_tier(tier_list)
     local best = nil
     for _, item in ipairs(tier_list) do
-        if has_castra_researched_item(item) then
+        if is_item_available(item) then
             best = item
         end
     end
@@ -159,7 +144,7 @@ end
 
 -- Returns true if the enemy has researched any item that places an entity of the given type
 local function has_any_entity_type(entity_type)
-    for item_name, _ in pairs(has_item_cache) do
+    for item_name, _ in pairs(storage.castra.enemy_items) do
         local entity = prototypes.entity[item_name]
         if entity and entity.type == entity_type then
             return true
@@ -194,23 +179,23 @@ local enemy_capabilities = {
     { key = "combat_robot", check_fn = function() return get_best_tier(combat_robot_tiers) end },
 
     -- Simple entity flags
-    { key = "gun_turret",        check_fn = function() return has_castra_researched_item("gun-turret") end },
-    { key = "laser_turret",      check_fn = function() return has_castra_researched_item("laser-turret") end },
-    { key = "flamethrower_turret", check_fn = function() return has_castra_researched_item("flamethrower-turret") end },
-    { key = "rocket_turret",     check_fn = function() return has_castra_researched_item("rocket-turret") end },
-    { key = "railgun_turret",    check_fn = function() return has_castra_researched_item("railgun-turret") end },
-    { key = "solar_panel",       check_fn = function() return has_castra_researched_item("solar-panel") end },
-    { key = "repair_pack",       check_fn = function() return has_castra_researched_item("repair-pack") end },
-    { key = "roboport",          check_fn = function() return has_castra_researched_item("roboport") end },
-    { key = "construction_robot", check_fn = function() return has_castra_researched_item("construction-robot") end },
-    { key = "tank",              check_fn = function() return has_castra_researched_item("tank") end },
-    { key = "spidertron",        check_fn = function() return has_castra_researched_item("spidertron") end },
-    { key = "tesla_turret",      check_fn = function() return has_castra_researched_item("tesla-turret") end },
-    { key = "combat_roboport",   check_fn = function() return has_castra_researched_item("combat-roboport") end },
-    { key = "big_electric_pole", check_fn = function() return has_castra_researched_item("big-electric-pole") end },
+    { key = "gun_turret",        check_fn = function() return is_item_available("gun-turret") end },
+    { key = "laser_turret",      check_fn = function() return is_item_available("laser-turret") end },
+    { key = "flamethrower_turret", check_fn = function() return is_item_available("flamethrower-turret") end },
+    { key = "rocket_turret",     check_fn = function() return is_item_available("rocket-turret") end },
+    { key = "railgun_turret",    check_fn = function() return is_item_available("railgun-turret") end },
+    { key = "solar_panel",       check_fn = function() return is_item_available("solar-panel") end },
+    { key = "repair_pack",       check_fn = function() return is_item_available("repair-pack") end },
+    { key = "roboport",          check_fn = function() return is_item_available("roboport") end },
+    { key = "construction_robot", check_fn = function() return is_item_available("construction-robot") end },
+    { key = "tank",              check_fn = function() return is_item_available("tank") end },
+    { key = "spidertron",        check_fn = function() return is_item_available("spidertron") end },
+    { key = "tesla_turret",      check_fn = function() return is_item_available("tesla-turret") end },
+    { key = "combat_roboport",   check_fn = function() return is_item_available("combat-roboport") end },
+    { key = "big_electric_pole", check_fn = function() return is_item_available("big-electric-pole") end },
 
     -- Settings-gated entries
-    { key = "artillery_turret", check_fn = function() return has_castra_researched_item("artillery-turret") end,
+    { key = "artillery_turret", check_fn = function() return is_item_available("artillery-turret") end,
       disabled_setting = "castra-prime-disable-artillery", tech_name = "artillery" },
     { key = "land_mine",        check_fn = function() return has_any_entity_type("land-mine") end,
       disabled_setting = "castra-prime-disable-land-mines", tech_name = "land-mine" },
@@ -300,7 +285,6 @@ end
 
 local function apply_technology_bans()
     local enemy_force = game.forces["enemy"]
-    storage.castra.banned_technologies = storage.castra.banned_technologies or {}
     local banned = get_banned_technologies()
 
     for name in pairs(storage.castra.banned_technologies) do
@@ -343,7 +327,7 @@ local function apply_technology_bans()
 end
 
 local function update_castra_enemy_data()
-    storage.castra = storage.castra or {}
+    castra_storage.ensure()
     local enemy_storage = {}
 
     apply_technology_bans()
@@ -374,6 +358,13 @@ local function update_castra_enemy_data()
     end
 
     storage.castra.enemy = enemy_storage
+    storage.castra.enemy_data_outdated = nil
+end
+
+local function mark_enemy_data_outdated()
+    if storage.castra and storage.castra.enemy then
+        storage.castra.enemy_data_outdated = true
+    end
 end
 
 -- Enables banned technologies too, on purpose: the next update_castra_enemy_data() records them and disables them again,
@@ -391,19 +382,17 @@ local function restore_enemy_technologies()
 end
 
 local function build_cache_if_needed()
-    if not storage.castra or not storage.castra.enemy or (not storage.castra.enemy.gun_turret and has_castra_researched_item("gun-turret")) then
+    if not storage.castra or not storage.castra.enemy or not storage.castra.enemy_items or storage.castra.enemy_data_outdated then
         update_castra_enemy_data()
     end
 end
 
 local function build_pollution_cache()    
+    castra_storage.ensure()
     if not castra_exists() then
         return
     end
 
-    storage.castra = storage.castra or {}
-    storage.castra.dataCollectors = storage.castra.dataCollectors or {}
-    storage.castra.dataCollectorsPollution = storage.castra.dataCollectorsPollution or {}
     if #storage.castra.dataCollectors == 0 then
         return
     end
@@ -427,11 +416,19 @@ local function build_pollution_cache()
     end
 end
 
+---@param item_name string
+---@return boolean
+local function has_castra_researched_item(item_name)
+    build_cache_if_needed()
+    return is_item_available(item_name)
+end
+
 return {
     update_castra_enemy_data = update_castra_enemy_data,
     restore_enemy_technologies = restore_enemy_technologies,
     has_castra_researched_item = has_castra_researched_item,
     build_cache_if_needed = build_cache_if_needed,
+    mark_enemy_data_outdated = mark_enemy_data_outdated,
     castra_exists = castra_exists,
     build_pollution_cache = build_pollution_cache,
 
