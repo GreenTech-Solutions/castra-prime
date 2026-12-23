@@ -1,12 +1,14 @@
 local item_cache = require("castra-cache")
 local research_limits = require("research-limits")
 local base_gen = require("base-generator")
+local base_expansion = require("base-expansion")
 local base_upgrades = require("base-upgrades")
 local castra_storage = require("castra-storage")
 local krastorio_buildings = require("krastorio-buildings")
 
 script.on_init(function()
     castra_storage.ensure()
+    base_expansion.init_counters()
 end)
 
 remote.add_interface("castra-prime", {
@@ -61,7 +63,9 @@ script.on_event(defines.events.on_chunk_generated, function(event)
         local resources = surface.find_entities_filtered { type = "resource", area = event.area }
         local distance_from_center = math.sqrt(event.area.left_top.x ^ 2 + event.area.left_top.y ^ 2)
         if (#resources > 0 or math.random() < 0.04 * math.log(distance_from_center / 40, 5)) and distance_from_center > 200 then
-            base_gen.create_enemy_base(event.area)
+            if base_gen.create_enemy_base(event.area) then
+                base_expansion.count_map_collector()
+            end
         end
 
         -- Remove decorations on light-oil-ocean-deep tiles and nuclear-ground
@@ -152,16 +156,6 @@ local function on_data_collector_item_spawned(event)
     event.entity.destroy()
 end
 
-local function find_nearby_data_collector(position, range)
-    local dataCollectors = storage.castra.dataCollectors or {}
-    for _, dataCollector in pairs(dataCollectors) do
-        if dataCollector.valid and math.sqrt((dataCollector.position.x - position.x) ^ 2 + (dataCollector.position.y - position.y) ^ 2) < range then
-            return dataCollector
-        end
-    end
-    return nil
-end
-
 ---@param surface LuaSurface
 local function tank_distraction(surface)
     -- Distracted by any entity, tanks would shoot rails and belts on their way. by_enemy makes them attack on peaceful maps too
@@ -195,30 +189,22 @@ local function give_tank_random_command(tank, selection)
     end
 
     local randSelection = selection or math.random()
-    if randSelection < 0.80 then
+    if randSelection < 0.80 or tank.surface.peaceful_mode then
         -- Wander
         tank.commandable.set_command(wander_command(tank.surface))
         return
     elseif randSelection < 0.85 then
         -- Expansion
-        -- Check if there are any nearby data collectors
-        local dataCollector = find_nearby_data_collector(tank.position, 32)
-        if not dataCollector then
-            local area = { left_top = { x = tank.position.x - 15, y = tank.position.y - 15 }, right_bottom = { x = tank.position.x + 15, y = tank.position.y + 15 } }
-            base_gen.create_enemy_base(area)
-        end
+        base_expansion.try_tank_base(tank)
         -- Wander again
         tank.commandable.set_command(wander_command(tank.surface))
-    elseif tank.surface.peaceful_mode then
-        -- Peaceful mode: only wander. An order to go to a collector can fail, and a tank without an order attacks what is near
-        tank.commandable.set_command(wander_command(tank.surface))
-        return
     elseif randSelection < 0.95 then
         -- Pick a random data collector to go to from storage
         if storage.castra and storage.castra.dataCollectors and #storage.castra.dataCollectors > 0 then
             local dataCollector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
             if dataCollector.valid then
-                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, distraction = tank_distraction(tank.surface) }
+                -- The destination is inside the collector, so without a radius the order fails at once
+                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, radius = 8, distraction = tank_distraction(tank.surface) }
                 return
             end
         end
@@ -270,14 +256,20 @@ local function on_tick_update_data_collectors(event)
 
         local tanks = surface.find_entities_filtered { name = "castra-enemy-tank", area = { { collector.position.x - 100, collector.position.y - 100 }, { collector.position.x + 100, collector.position.y + 100 } } }
         for _, tank in pairs(tanks) do
-            if tank.valid and tank.commandable and tank.commandable.command and tank.commandable.command.type == defines.command.wander then
-                -- Give attack command to either a military target or any player entity, or full random
-                if math.random() < 0.5 then
-                    give_tank_random_command(tank, 0.97)
-                elseif math.random() < 0.5 then
-                    give_tank_random_command(tank, 1)
-                else
-                    give_tank_random_command(tank, nil)
+            if tank.valid and tank.commandable and not tank.commandable.parent_group then
+                local command = tank.commandable.command
+                if command and command.type == defines.command.wander then
+                    -- Give attack command to either a military target or any player entity, or full random
+                    if math.random() < 0.5 then
+                        give_tank_random_command(tank, 0.97)
+                    elseif math.random() < 0.5 then
+                        give_tank_random_command(tank, 1)
+                    else
+                        give_tank_random_command(tank, nil)
+                    end
+                elseif not command or command.type == defines.command.compound then
+                    -- Some tanks stay in a compound command after an order and never move again
+                    give_tank_random_command(tank, math.random() < 0.89 and 0 or 0.9)
                 end
             end
         end
@@ -998,6 +990,7 @@ end
 
 script.on_configuration_changed(function()
     castra_storage.ensure()
+    base_expansion.init_counters()
 
     -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
     -- magazines after its realistic weapons are turned off
