@@ -9,7 +9,7 @@
   "dependencies": [
     "base >= 2.0.30",
     "space-age",
-    "castra-prime-assets",
+    "castra-prime-assets >= 1.2.0",
     "? alien-biomes",
     "? landing-pad-research",
     "? maraxsis",

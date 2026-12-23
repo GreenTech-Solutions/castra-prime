@@ -22,3 +22,26 @@ for key, _ in pairs(castra.map_gen_settings.autoplace_settings.entity.settings) 
     castra.map_gen_settings.autoplace_settings.entity.settings[key] = nil
   end
 end
+
+if not castra.platform_surface_render_parameters then
+    local nauvis = data.raw["planet"]["nauvis"]
+    if nauvis and nauvis.platform_surface_render_parameters and nauvis.platform_surface_render_parameters.platform_backdrop then
+        -- Space Age sets these for its planets in data-updates, so the copy can't be made earlier
+        castra.platform_surface_render_parameters = table.deepcopy(nauvis.platform_surface_render_parameters)
+        local backdrop = castra.platform_surface_render_parameters.platform_backdrop
+        backdrop.planet_surface = {
+            filename = "__castra-prime-assets__/graphics/planet/castra-surface.png",
+            width = 2048,
+            height = 1024
+        }
+        backdrop.planet_normal = {
+            filename = "__castra-prime-assets__/graphics/planet/castra-surface-normal.png",
+            width = 2048,
+            height = 1024
+        }
+        backdrop.planet_reflectivity = nil
+        backdrop.specular_intensity = 0
+        backdrop.cloudiness = 0.25
+        backdrop.atmosphere_color = { 0.11, 0.085, 0.05, 0.1 }
+    end
+end
