@@ -25,31 +25,31 @@ remote.add_interface("castra-prime", {
     end
 })
 
--- **Research Speed Explanation, by Claude**
--- TODO verify
--- Calculates the enemy research speed in research units per minute.
--- Formula builds multiplicatively from a base rate, modified by several factors:
---
--- Base rate: evolution_factor * 90
---   At 100% evolution, enemies research at 90 units/minute before modifiers.
---   At 0% evolution, the floor of 5 units/minute applies instead.
---
--- Multiplied by:
---   (1 + laboratory_speed_modifier)      -- from enemy lab speed research
---   (1 + laboratory_productivity_bonus)  -- from enemy lab productivity research
---   (1 + 2^(speed_tier-1) * 0.05)       -- speed module tier: T1=5%, T2=10%, T3=20%
---   (1 + 2^(speed_tier-1) * 0.02)       -- productivity module tier bonus
---                                        -- NOTE: bug in original code uses speed_tier
---                                        -- instead of productivity_tier here
---   (1 + quality_level * 0.08)          -- quality tier: each level adds 8%
---
--- Divided by:
---   (log2(ingredient_count) + 1)        -- complexity penalty: more science packs = slower
---
--- Minimum: 5 units/minute regardless of evolution
---
--- Example: at 50% evolution, no modules, normal quality:
---   0.5 * 90 = 45 units/minute (before lab modifiers)
+---@param player LuaPlayer?
+---@param message LocalisedString
+local function print_command_result(player, message)
+    if player then
+        player.print(message)
+    else
+        localised_print(message)
+        rcon.print(message)
+    end
+end
+
+---@param event table
+local function get_command_player(event)
+    if not event.player_index then
+        return nil, true
+    end
+
+    local player = game.players[event.player_index]
+    if not player.admin then
+        print_command_result(player, { "castra-message.trim-turrets-admin" })
+        return player, false
+    end
+
+    return player, true
+end
 
 -- Event: on_chunk_generated
 script.on_event(defines.events.on_chunk_generated, function(event)
@@ -325,6 +325,8 @@ script.on_event(defines.events.on_biter_base_built, function(event)
     end
 end)
 
+-- Research units per minute: evolution * 90, raised by lab speed and productivity research, module tiers and quality,
+-- divided by log2(number of science packs) + 1. At least 5 before the map setting multiplies it.
 local function get_castra_research_speed()
     item_cache.build_cache_if_needed()
 
@@ -403,7 +405,7 @@ local function update_castra_research_progress(event)
         local enemy_force = game.forces["enemy"]
         if storage.castra.trigger_research then
             local pending_tech = enemy_force.technologies[storage.castra.trigger_research]
-            if not pending_tech or pending_tech.prototype.hidden then
+            if not pending_tech or pending_tech.prototype.hidden or pending_tech.researched or not pending_tech.enabled then
                 storage.castra.trigger_research = nil
             end
         end
@@ -482,7 +484,7 @@ local function update_castra_research_progress(event)
                 end
             end
 
-            if #valid == 0 then
+            if #valid == 0 and not storage.castra.trigger_research then
                 return
             end
 
@@ -1360,9 +1362,12 @@ end)
 
 -- Usage: /castra-spawn-base (admin only)
 commands.add_command("castra-spawn-base", "[DEBUG] Spawn an enemy base at your position on Castra", function(event)
-    local player = game.players[event.player_index]
-    if not player.admin then
-        player.print("This command requires admin privileges.")
+    local player, permitted = get_command_player(event)
+    if not permitted then
+        return
+    end
+    if not player then
+        print_command_result(nil, { "castra-message.command-needs-player" })
         return
     end
     if not player.surface or player.surface.name ~= "castra" then
@@ -1411,9 +1416,8 @@ end
 
 -- Usage: /castra-research-status (admin only)
 commands.add_command("castra-research-status", "[DEBUG] Show enemy military research levels", function(event)
-    local player = game.players[event.player_index]
-    if not player.admin then
-        player.print("This command requires admin privileges.")
+    local player, permitted = get_command_player(event)
+    if not permitted then
         return
     end
     local force = game.forces["enemy"]
@@ -1436,42 +1440,32 @@ commands.add_command("castra-research-status", "[DEBUG] Show enemy military rese
             table.insert(lines, string.format("  %s: (not in this modset)", entry.label))
         end
     end
-    player.print(table.concat(lines, "\n"))
+    print_command_result(player, table.concat(lines, "\n"))
 end)
 
 -- Usage: /castra-debug
 commands.add_command("castra-debug", "Print Castra Prime debug info", function(event)
-    local player = game.players[event.player_index]
+    local player, permitted = get_command_player(event)
+    if not permitted then
+        return
+    end
     if not storage.castra then
-        player.print("storage.castra is nil - mod not yet initialized")
+        print_command_result(player, "storage.castra is nil - mod not yet initialized")
         return
     end
     if not storage.castra.enemy then
-        player.print("storage.castra.enemy is nil - cache not yet built")
+        print_command_result(player, "storage.castra.enemy is nil - cache not yet built")
         return
     end
-    player.print("=== Castra enemy capabilities ===")
-    player.print(serpent.block(storage.castra.enemy))
-    player.print("Data collectors tracked: " .. #(storage.castra.dataCollectors or {}))
-    player.print("Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
+    print_command_result(player, "=== Castra enemy capabilities ===")
+    print_command_result(player, serpent.block(storage.castra.enemy))
+    print_command_result(player, "Data collectors tracked: " .. #(storage.castra.dataCollectors or {}))
+    print_command_result(player, "Research speed: " .. math.floor(get_castra_research_speed() * 100) / 100 .. "/m")
 end)
 
----@param player LuaPlayer?
----@param message LocalisedString
-local function print_command_result(player, message)
-    if player then
-        player.print(message)
-    else
-        localised_print(message)
-        rcon.print(message)
-    end
-end
-
 commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help" }, function(event)
-    local player = event.player_index and game.players[event.player_index]
-
-    if player and not player.admin then
-        print_command_result(player, { "castra-message.trim-turrets-admin" })
+    local player, permitted = get_command_player(event)
+    if not permitted then
         return
     end
     if not item_cache.castra_exists() then
@@ -1502,10 +1496,8 @@ commands.add_command("castra-trim-turrets", { "castra-message.trim-turrets-help"
 end)
 
 commands.add_command("castra-remove-banned", { "castra-message.remove-banned-help" }, function(event)
-    local player = event.player_index and game.players[event.player_index]
-
-    if player and not player.admin then
-        print_command_result(player, { "castra-message.trim-turrets-admin" })
+    local player, permitted = get_command_player(event)
+    if not permitted then
         return
     end
 
