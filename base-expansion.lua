@@ -78,6 +78,58 @@ local function add_base(position)
     return collector
 end
 
+---@param data_collector LuaEntity
+local function try_city(data_collector)
+    if data_collector.force.name ~= "enemy" then
+        return false
+    end
+
+    local surface = data_collector.surface
+    if not can_add_base(surface) then
+        return false
+    end
+
+    if game.forces["enemy"].get_evolution_factor("castra") < config.CITY_MIN_EVOLUTION then
+        return false
+    end
+
+    local position = data_collector.position
+    if surface.count_entities_filtered {
+        type = "roboport",
+        force = "enemy",
+        position = position,
+        radius = config.BASE_CHECK_RADIUS
+    } == 0 then
+        return false
+    end
+
+    local start_angle = math.random() * 2 * math.pi
+    local angle_step = 2 * math.pi / config.CITY_POSITION_TRIES
+    for attempt = 0, config.CITY_POSITION_TRIES - 1 do
+        local angle = start_angle + attempt * angle_step
+        local distance = math.random(config.CITY_MIN_DISTANCE, config.CITY_MAX_DISTANCE)
+        local target = {
+            x = math.floor(position.x + math.cos(angle) * distance + 0.5),
+            y = math.floor(position.y + math.sin(angle) * distance + 0.5)
+        }
+        local city_position = surface.find_non_colliding_position("data-collector", target, 2, 1)
+        if city_position then
+            local dx = city_position.x - position.x
+            local dy = city_position.y - position.y
+            local city_distance = math.sqrt(dx * dx + dy * dy)
+            if city_distance >= config.CITY_MIN_DISTANCE and city_distance <= config.CITY_MAX_DISTANCE
+                and is_position_allowed(surface, city_position) then
+                if math.random() < config.CITY_CHANCE then
+                    return add_base(city_position) ~= nil
+                end
+                return false
+            end
+        end
+    end
+
+    return false
+end
+
 ---@param tank LuaEntity
 local function try_tank_base(tank)
     local surface = tank.surface
@@ -110,5 +162,6 @@ return {
     can_add_base = can_add_base,
     is_position_allowed = is_position_allowed,
     add_base = add_base,
+    try_city = try_city,
     try_tank_base = try_tank_base
 }

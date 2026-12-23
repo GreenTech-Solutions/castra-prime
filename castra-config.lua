@@ -33,6 +33,11 @@ return {
     MAX_TURRETS_PER_KIND = 6,
     -- Maximum share of map-generated collectors that can be added as new bases
     NEW_BASE_SHARE = 0.3,
+    CITY_MIN_EVOLUTION = 0.4,
+    CITY_CHANCE = 1 / 3,
+    CITY_MIN_DISTANCE = 24,
+    CITY_MAX_DISTANCE = 28,
+    CITY_POSITION_TRIES = 8,
     -- Minimum distance from player buildings and ghosts to a new base center
     NEW_BASE_PLAYER_DISTANCE = 40,
     -- Minimum distance from player buildings to mines in a new base

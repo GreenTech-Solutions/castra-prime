@@ -890,29 +890,30 @@ local function randomly_upgrade_base(event)
         if not item_cache.castra_exists() then
             return
         end
-        local possible = get_available_upgrades()
-        if #possible == 0 then
-            return
-        end
-
         local surface = game.surfaces["castra"]
         local dataCollectors = storage.castra.dataCollectors or {}
 
         if #dataCollectors > 0 then
             local dataCollector = dataCollectors[math.random(1, #dataCollectors)]
             if dataCollector.valid then
-                local upgrade_type = possible[math.random(1, #possible)]
+                local city_created = base_expansion.try_city(dataCollector)
                 local position = dataCollector.position
-                upgrade_type(dataCollector)
-                -- data collector is no longer valid, its quality was upgraded and we need to find a new one at its position
-                if not dataCollector.valid then
-                    dataCollectors = surface.find_entities_filtered { name = "data-collector", force = "enemy", position = position }
-                    -- Find the first valid collector
-                    dataCollector = nil
-                    for _, collector in pairs(dataCollectors) do
-                        if collector.valid then
-                            dataCollector = collector
-                            break
+                if not city_created then
+                    local possible = get_available_upgrades()
+                    if #possible > 0 then
+                        local upgrade_type = possible[math.random(1, #possible)]
+                        upgrade_type(dataCollector)
+                        -- data collector is no longer valid, its quality was upgraded and we need to find a new one at its position
+                        if not dataCollector.valid then
+                            dataCollectors = surface.find_entities_filtered { name = "data-collector", force = "enemy", position = position }
+                            -- Find the first valid collector
+                            dataCollector = nil
+                            for _, collector in pairs(dataCollectors) do
+                                if collector.valid then
+                                    dataCollector = collector
+                                    break
+                                end
+                            end
                         end
                     end
                 end
