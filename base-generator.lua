@@ -129,6 +129,19 @@ local function build_enemy_wall(chunk_area, pos)
                 emptyWallSpots = emptyWallSpots - 1
             else
                 if surface.can_place_entity { name = wall_type, position = point, force = enemy_force } then
+                    -- Walls created over enemy wall ghosts do not connect to neighbors until the save is loaded, desyncing the server and joining clients.
+                    local wall_ghosts = surface.find_entities_filtered {
+                        name = "entity-ghost",
+                        ghost_type = "wall",
+                        force = enemy_force,
+                        area = {
+                            { math.floor(point.x), math.floor(point.y) },
+                            { math.floor(point.x) + 1, math.floor(point.y) + 1 }
+                        }
+                    }
+                    for _, ghost in pairs(wall_ghosts) do
+                        ghost.destroy()
+                    end
                     surface.create_entity { name = wall_type, position = point, force = enemy_force, quality = quality, raise_built = true }
                 end
             end
