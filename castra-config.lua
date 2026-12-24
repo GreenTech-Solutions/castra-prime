@@ -38,8 +38,8 @@ return {
     CITY_MIN_DISTANCE = 24,
     CITY_MAX_DISTANCE = 28,
     CITY_POSITION_TRIES = 8,
-    -- Minimum distance from player buildings and ghosts to a new base center
-    NEW_BASE_PLAYER_DISTANCE = 40,
+    -- Minimum distance from player buildings and ghosts to a new base center, so its turrets can't reach them at once
+    NEW_BASE_PLAYER_DISTANCE = 56,
     -- Minimum distance from player buildings to mines in a new base
     NEW_BASE_MINE_PLAYER_DISTANCE = 10,
     -- Extra search margin for walls in a new base

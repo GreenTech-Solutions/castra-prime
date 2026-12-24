@@ -24,7 +24,7 @@ By default, you need that science for railguns and their damage upgrades, Refine
 
 In Peaceful mode, collectors still drop items. They also spawn tanks once the enemy researches them, but the tanks don't attack first. With the "No enemies" map option, collectors drop no battlefield data packets, so you can't make the science. Later, you can take over a collector with a powered jammer radar of at least the same quality. Capture collectors instead of destroying them if you want a steady supply of packets. A jammed collector can produce packets for you. Without a powered jammer radar in range, it runs out of fuel and starts to lose health. When it breaks down, an enemy collector appears in its place.
 
-The enemy also expands. Once evolution on Castra reaches 0.4, a base with a roboport can found another one nearby. Roaming tanks can start bases farther away at any evolution. Together they add at most 30% to the bases the map created, and they keep at least 40 tiles away from your buildings, not counting captured data collectors. In Peaceful mode the enemy doesn't expand.
+The enemy also expands. Once evolution on Castra reaches 0.4, a base with a roboport can found another one nearby. Roaming tanks can start bases farther away. Together they add at most 30% to the bases the map created, and they keep at least 56 tiles away from your buildings, not counting captured data collectors. In Peaceful mode the enemy doesn't expand.
 
 ## Settings
 
