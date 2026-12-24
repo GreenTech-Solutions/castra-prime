@@ -32,6 +32,7 @@ Startup settings need a restart.
 | Enemy Research Rate Multiplier | Map | 1 | Multiplies enemy research speed, from 0.01 to 100. The engine can limit high values |
 | Enemy limit for repeatable technologies | Map | 5 | How many levels of each repeatable technology the enemy can research. Artillery range has its own limit. 0 means no limit. Levels it already has stay |
 | Enemy limit for artillery range | Map | 2 | How many levels of artillery range the enemy can research, counted over all range technologies. 0 means no limit. Levels it already has stay |
+| New enemy bases on Castra | Map | Same as Enemy expansion | Whether enemies can build new bases during the game. The default follows the Enemy expansion map option. They never do in Peaceful or "No enemies" mode |
 | Hide messages about enemy research | Map | On | Hides the chat messages about enemy research |
 | Technologies the enemy can't research | Map | Empty | Internal technology names separated by commas. The enemy loses a listed technology it already has. Later technologies and standing buildings stay. Gun turrets, stone walls and what they require can't be blocked |
 | Disable Enemy Artillery | Startup | Off | Blocks the enemy's artillery research and new artillery turrets. Existing turrets stay |

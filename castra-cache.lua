@@ -22,27 +22,47 @@ local combat_robot_tiers = {
 
 local get_banned_technologies
 
-local function update_item_cache()
-    storage.castra.enemy_items = {}
-    for _, recipe in pairs(game.forces["enemy"].recipes) do
-        if (recipe.categories and config.contains_value(recipe.categories, "recycling")) or recipe.hidden then
-            goto skip_item_check
-        end
+-- Built from prototypes only, so it is the same for every player and never goes into storage
+---@type { name: string, items: string[] }[]?
+local recipe_items
 
-        if recipe.enabled and recipe.products then
+---@return { name: string, items: string[] }[]
+local function get_recipe_items()
+    if recipe_items then
+        return recipe_items
+    end
+
+    recipe_items = {}
+    for name, recipe in pairs(prototypes.recipe) do
+        if not recipe.hidden and not config.contains_value(recipe.categories, "recycling") then
+            local items = {}
             for _, product in pairs(recipe.products) do
                 if product.name then
-                    storage.castra.enemy_items[product.name] = true
+                    table.insert(items, product.name)
                 end
             end
+            if #items > 0 then
+                table.insert(recipe_items, { name = name, items = items })
+            end
         end
+    end
+    return recipe_items
+end
 
-        ::skip_item_check::
+local function update_item_cache()
+    storage.castra.enemy_items = {}
+    local enemy_recipes = game.forces["enemy"].recipes
+    for _, entry in pairs(get_recipe_items()) do
+        local recipe = enemy_recipes[entry.name]
+        if recipe and recipe.enabled then
+            for _, item in pairs(entry.items) do
+                storage.castra.enemy_items[item] = true
+            end
+        end
     end
 
     -- Another recipe can give the item of a banned one, such as tank-nickel. Only the item named like the recipe
     -- goes, and it stays while another technology keeps that recipe enabled
-    local enemy_recipes = game.forces["enemy"].recipes
     for name in pairs(get_banned_technologies()) do
         local technology = prototypes.technology[name]
         for _, effect in pairs(technology and technology.effects or {}) do
@@ -425,6 +445,7 @@ local function has_castra_researched_item(item_name)
 end
 
 return {
+    get_recipe_items = get_recipe_items,
     update_castra_enemy_data = update_castra_enemy_data,
     restore_enemy_technologies = restore_enemy_technologies,
     has_castra_researched_item = has_castra_researched_item,

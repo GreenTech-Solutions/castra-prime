@@ -63,6 +63,14 @@ data:extend({
     },
     {
         type = "string-setting",
+        name = "castra-prime-new-bases",
+        setting_type = "runtime-global",
+        default_value = "map",
+        allowed_values = { "map", "on", "off" },
+        order = "c-c"
+    },
+    {
+        type = "string-setting",
         name = "castra-prime-banned-technologies",
         setting_type = "runtime-global",
         default_value = "",

@@ -6,6 +6,9 @@ local base_upgrades = require("base-upgrades")
 local castra_storage = require("castra-storage")
 local krastorio_buildings = require("krastorio-buildings")
 
+-- Prepare the list while the game loads, building it takes a noticeable pause in large modpacks
+item_cache.get_recipe_items()
+
 script.on_init(function()
     castra_storage.ensure()
     base_expansion.init_counters()
@@ -600,63 +603,66 @@ local function get_combat_roboport_range(quality)
     return 20 + quality.level
 end
 
--- Every 5 seconds, for every combat roboport, check if there are any enemies nearby and spawn 5 combat robots
+local ROBOPORT_CHECK_INTERVAL = 300
+
+-- Every 5 seconds, for every combat roboport, check if there are any enemies nearby and spawn 5 combat robots.
+-- Each tick takes its own part of the list, as checking hundreds of roboports at once causes a stutter
+---@param event EventData.on_tick
 local function update_combat_roboports(event)
-    if event.tick % 300 == 274 then
-        -- Loop through all combat roboports
-        for _, roboport in pairs(storage.castra.combat_roboports) do
-            if not roboport.valid then
-                goto continue
+    local roboports = storage.castra.combat_roboports
+    for i = event.tick % ROBOPORT_CHECK_INTERVAL + 1, #roboports, ROBOPORT_CHECK_INTERVAL do
+        local roboport = roboports[i]
+        if not (roboport and roboport.valid) then
+            goto continue
+        end
+        -- Get the opposite force
+        local enemy_force = roboport.force.name == "enemy" and game.forces["player"] or game.forces["enemy"]
+
+        -- Find any enemies within range
+        local range = get_combat_roboport_range(roboport.quality)
+        local enemies = roboport.surface.find_entities_filtered { force = enemy_force, area = { { roboport.position.x - range, roboport.position.y - range }, { roboport.position.x + range, roboport.position.y + range } }, is_military_target = true }
+        if #enemies > 0 then
+            -- Check inventory if it's a valid combat robot
+            local combat_robot = nil
+            local robot_quality = nil
+            local inventory = roboport.get_inventory(defines.inventory.chest)
+            if inventory and inventory[1] and inventory[1].valid and inventory[1].valid_for_read and inventory[1].name and
+                (inventory[1].name == "destroyer-capsule" or
+                    inventory[1].name == "distractor-capsule" or
+                    inventory[1].name == "defender-capsule") then
+                -- Remove the capsule part of the name
+                combat_robot = string.gsub(inventory[1].name, "-capsule", "")
+                robot_quality = inventory[1].quality
             end
-            -- Get the opposite force
-            local enemy_force = roboport.force.name == "enemy" and game.forces["player"] or game.forces["enemy"]
 
-            -- Find any enemies within range
-            local range = get_combat_roboport_range(roboport.quality)
-            local enemies = roboport.surface.find_entities_filtered { force = enemy_force, area = { { roboport.position.x - range, roboport.position.y - range }, { roboport.position.x + range, roboport.position.y + range } }, is_military_target = true }
-            if #enemies > 0 then
-                -- Check inventory if it's a valid combat robot
-                local combat_robot = nil
-                local robot_quality = nil
-                local inventory = roboport.get_inventory(defines.inventory.chest)
-                if inventory and inventory[1] and inventory[1].valid and inventory[1].valid_for_read and inventory[1].name and
-                    (inventory[1].name == "destroyer-capsule" or
-                        inventory[1].name == "distractor-capsule" or
-                        inventory[1].name == "defender-capsule") then
-                    -- Remove the capsule part of the name
-                    combat_robot = string.gsub(inventory[1].name, "-capsule", "")
-                    robot_quality = inventory[1].quality
-                end
+            if combat_robot then
+                -- Spawn 5 + quality combat robots
+                for _ = 1, 5 + roboport.quality.level do
+                    -- Randomize the position
+                    local pos = {
+                        x = roboport.position.x +
+                            math.random(-2, 2),
+                        y = roboport.position.y +
+                            math.random(-2, 2)
+                    }
+                    local robot = roboport.surface.create_entity { name = combat_robot, position = pos, force = roboport.force, raise_built = true, quality = robot_quality }
 
-                if combat_robot then
-                    -- Spawn 5 + quality combat robots
-                    for _ = 1, 5 + roboport.quality.level do
-                -- Randomize the position
-                        local pos = {
-                            x = roboport.position.x +
-                                math.random(-2, 2),
-                            y = roboport.position.y +
-                                math.random(-2, 2)
-                        }
-                        local robot = roboport.surface.create_entity { name = combat_robot, position = pos, force = roboport.force, raise_built = true, quality = robot_quality }
-
-                        if robot then
-                            -- Pick a random enemy to be their "owner"
-                            local enemy = enemies[math.random(1, #enemies)]
-                            if enemy.valid then
-                                robot.combat_robot_owner = enemy
-                            else
-                                robot.combat_robot_owner = roboport
-                            end
+                    if robot then
+                        -- Pick a random enemy to be their "owner"
+                        local enemy = enemies[math.random(1, #enemies)]
+                        if enemy.valid then
+                            robot.combat_robot_owner = enemy
+                        else
+                            robot.combat_robot_owner = roboport
                         end
                     end
-                    -- Remove 1 combat robot from the inventory
-                    inventory[1].count = inventory[1].count - 1
                 end
+                -- Remove 1 combat robot from the inventory
+                inventory[1].count = inventory[1].count - 1
             end
-
-            ::continue::
         end
+
+        ::continue::
     end
 end
 
@@ -736,21 +742,31 @@ local function built_event(event)
     end
 end
 
+-- built_event and destroyed_event only track these. The game skips the handlers for everything else, there can be
+-- dozens of such events every tick
+local TRACKED_ENTITIES = {
+    { filter = "name", name = "combat-roboport" },
+    { filter = "name", name = "data-collector" },
+    { filter = "name", name = "jammed-data-collector" },
+    { filter = "name", name = "player-jammed-data-collector" },
+    { filter = "name", name = "jammer-radar" },
+}
+
 script.on_event(defines.events.on_built_entity, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_robot_built_entity, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_space_platform_built_entity, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.script_raised_built, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.script_raised_revive, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_trigger_created_entity, function(event)
     built_event(event)
 end)
@@ -767,9 +783,12 @@ local function destroyed_event(event)
     castra_storage.ensure()
 
     if event.entity.name == "combat-roboport" then
-        for i = #storage.castra.combat_roboports, 1, -1 do
-            if storage.castra.combat_roboports[i] == event.entity then
-                table.remove(storage.castra.combat_roboports, i)
+        local roboports = storage.castra.combat_roboports
+        for i = #roboports, 1, -1 do
+            if roboports[i] == event.entity then
+                -- Moving only the last one keeps the turn of the others in update_combat_roboports
+                roboports[i] = roboports[#roboports]
+                roboports[#roboports] = nil
             end
         end
     end
@@ -859,19 +878,19 @@ script.on_event(defines.events.on_entity_died, function(event)
         storage.castra.player_collector_positions[collector_position_key(event.entity)] = true
     end
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_player_mined_entity, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_robot_mined_entity, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.script_raised_destroy, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_space_platform_mined_entity, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 
 
 local function get_available_upgrades()
@@ -940,6 +959,18 @@ local function randomly_upgrade_base(event)
      end
 end
 
+---@param jammer_lists table<number, LuaEntity[]>
+local function has_powered_jammer(jammer_lists)
+    for _, jammers in pairs(jammer_lists) do
+        for _, jammer in pairs(jammers) do
+            if jammer.valid and jammer.energy > 0 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function jammer_updates(event)
     -- Every 60 ticks, add 1 jammer-interference item to jammed-data-collectors and convert data-collectors to jammed-data-collectors
     if event.tick % 60 == 41 then
@@ -948,7 +979,8 @@ local function jammer_updates(event)
         end
 
         -- Convert 1 data collector to jammed-data-collector
-        if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
+        -- Going through thousands of collectors causes a stutter, so do it only when there is one to capture
+        if has_powered_jammer(storage.castra.data_collectors_jammers) then
             -- destroyed_event removes the captured collector from this list
             for i = #storage.castra.dataCollectors, 1, -1 do
                 local dataCollector = storage.castra.dataCollectors[i]
