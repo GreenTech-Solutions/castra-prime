@@ -3,7 +3,7 @@ local function update_description(entity, amount)
     table.insert(description, "\n")
     table.insert(description, {"entity-description.data-emission"})
     table.insert(description, amount)
-    table.insert(description, "/m")
+    table.insert(description, {"per-minute-suffix"})
     if not entity.localised_description then
         entity.localised_description = {"", {"?", {"", {"entity-description." .. entity.name}}, "" }, description }
     else
