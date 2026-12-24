@@ -1,4 +1,22 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.14.0
+Date: 2026-12-24
+  Features:
+    - Enemy bases with a roboport found new bases 24 to 28 tiles away once evolution on Castra reaches 0.4
+    - No more than 3 data collectors stand within 60 tiles of a new enemy base
+  Balancing:
+    - Enemies on Castra research up to 5 levels of each repeatable technology, with a map setting to change it
+    - Enemies on Castra research up to 2 levels of artillery range in total, with a separate map setting
+    - Enemies keep the levels they already have
+    - Enemy research is about 3% slower until they have speed and productivity modules
+    - New enemy bases add at most 30% to the number of bases the map created
+    - New enemy bases appear at least 56 tiles away from your buildings
+    - Enemies do not start new bases in Peaceful mode
+  Bugfixes:
+    - Fixed enemies on Castra getting every level of a technology with several levels at once
+    - Fixed Castra tanks that never drove to other data collectors
+    - Fixed Castra tanks that stopped moving after an order
+---------------------------------------------------------------------------------------------------
 Version: 0.13.0
 Date: 2026-12-23
   Features:
