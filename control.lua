@@ -607,6 +607,7 @@ local ROBOPORT_CHECK_INTERVAL = 300
 
 -- Every 5 seconds, for every combat roboport, check if there are any enemies nearby and spawn 5 combat robots.
 -- Each tick takes its own part of the list, as checking hundreds of roboports at once causes a stutter
+---@param event EventData.on_tick
 local function update_combat_roboports(event)
     local roboports = storage.castra.combat_roboports
     for i = event.tick % ROBOPORT_CHECK_INTERVAL + 1, #roboports, ROBOPORT_CHECK_INTERVAL do
@@ -741,21 +742,31 @@ local function built_event(event)
     end
 end
 
+-- built_event and destroyed_event only track these. The game skips the handlers for everything else, there can be
+-- dozens of such events every tick
+local TRACKED_ENTITIES = {
+    { filter = "name", name = "combat-roboport" },
+    { filter = "name", name = "data-collector" },
+    { filter = "name", name = "jammed-data-collector" },
+    { filter = "name", name = "player-jammed-data-collector" },
+    { filter = "name", name = "jammer-radar" },
+}
+
 script.on_event(defines.events.on_built_entity, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_robot_built_entity, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_space_platform_built_entity, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.script_raised_built, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.script_raised_revive, function(event)
     built_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_trigger_created_entity, function(event)
     built_event(event)
 end)
@@ -867,19 +878,19 @@ script.on_event(defines.events.on_entity_died, function(event)
         storage.castra.player_collector_positions[collector_position_key(event.entity)] = true
     end
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_player_mined_entity, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_robot_mined_entity, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.script_raised_destroy, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 script.on_event(defines.events.on_space_platform_mined_entity, function(event)
     destroyed_event(event)
-end)
+end, TRACKED_ENTITIES)
 
 
 local function get_available_upgrades()
@@ -948,6 +959,18 @@ local function randomly_upgrade_base(event)
      end
 end
 
+---@param jammer_lists table<number, LuaEntity[]>
+local function has_powered_jammer(jammer_lists)
+    for _, jammers in pairs(jammer_lists) do
+        for _, jammer in pairs(jammers) do
+            if jammer.valid and jammer.energy > 0 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
 local function jammer_updates(event)
     -- Every 60 ticks, add 1 jammer-interference item to jammed-data-collectors and convert data-collectors to jammed-data-collectors
     if event.tick % 60 == 41 then
@@ -956,7 +979,8 @@ local function jammer_updates(event)
         end
 
         -- Convert 1 data collector to jammed-data-collector
-        if #storage.castra.dataCollectors > 0 and storage.castra.data_collectors_jammers then
+        -- Going through thousands of collectors causes a stutter, so do it only when there is one to capture
+        if has_powered_jammer(storage.castra.data_collectors_jammers) then
             -- destroyed_event removes the captured collector from this list
             for i = #storage.castra.dataCollectors, 1, -1 do
                 local dataCollector = storage.castra.dataCollectors[i]
