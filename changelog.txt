@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.15.0
+Date: 2026-12-24
+  Features:
+    - Added a map setting that allows or forbids new enemy bases on Castra regardless of Enemy expansion
+  Balancing:
+    - Enemies on Castra do not start new bases when Enemy expansion is turned off, unless "New enemy bases on Castra" is On
+    - Enemies on Castra do not start new bases in "No enemies" mode
+  Bugfixes:
+    - Fixed a stutter every second caused by many enemy bases on Castra
+    - Reduced the stutter in large modpacks when enemies on Castra finish a technology
+    - Fixed a stutter every 5 seconds caused by many combat roboports on Castra
+---------------------------------------------------------------------------------------------------
 Version: 0.14.0
 Date: 2026-12-24
   Features:
