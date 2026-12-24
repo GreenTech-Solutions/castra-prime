@@ -6,6 +6,9 @@ local base_upgrades = require("base-upgrades")
 local castra_storage = require("castra-storage")
 local krastorio_buildings = require("krastorio-buildings")
 
+-- Prepare the list while the game loads, building it takes a noticeable pause in large modpacks
+item_cache.get_recipe_items()
+
 script.on_init(function()
     castra_storage.ensure()
     base_expansion.init_counters()
