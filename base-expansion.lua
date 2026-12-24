@@ -24,8 +24,22 @@ local function count_map_collector()
 end
 
 ---@param surface LuaSurface
+---@return boolean
+local function is_expansion_allowed(surface)
+    if surface.peaceful_mode or surface.no_enemies_mode then
+        return false
+    end
+
+    local choice = settings.global["castra-prime-new-bases"].value
+    if choice == "map" then
+        return game.map_settings.enemy_expansion.enabled
+    end
+    return choice == "on"
+end
+
+---@param surface LuaSurface
 local function can_add_base(surface)
-    return not surface.peaceful_mode
+    return is_expansion_allowed(surface)
         and storage.castra.added_collectors + 1 <= math.floor(config.NEW_BASE_SHARE * storage.castra.map_collectors)
 end
 
