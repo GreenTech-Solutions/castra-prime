@@ -9,9 +9,13 @@ Source of the `castra-prime` mod for Factorio 2.1 and Space Age: the military pl
 | Path | What |
 | --- | --- |
 | `data.lua`, `data-updates.lua`, `data-final-fixes.lua`, `prototypes/` | Planet, resources, enemy units and turrets, Forge, recipes, technologies. `prototypes/recipe-updates.lua` adds the Forge to military recipes, other machines keep them |
-| `control.lua` | Enemy research, base building and expansion on Castra, rebuild of Krastorio 2 buildings |
+| `control.lua` | Enemy research, base building and expansion on Castra |
 | `base-generator.lua`, `base-upgrades.lua`, `wall-geometry.lua` | Enemy base layout and how bases upgrade with enemy research |
-| `castra-config.lua`, `castra-cache.lua` | Constants shared by the base generator and upgrades, and a runtime cache of what the enemy can build |
+| `castra-config.lua`, `castra-cache.lua` | Constants shared by the base generator and upgrades, and a saved list of what the enemy can build |
+| `castra-storage.lua` | Storage tables, taking over a save of the original Castra, cleanup of dead references |
+| `research-limits.lua` | Limits on repeatable and artillery range technologies for the enemy |
+| `base-expansion.lua` | New bases from tanks and cities, their share and distance limits |
+| `krastorio-buildings.lua` | Rebuild of Krastorio 2 buildings on Castra |
 | `settings.lua` | Startup and map settings |
 | `migrations/` | Save migrations, named by version |
 | `locale/` | Translations |
@@ -26,6 +30,8 @@ Startup settings need a restart.
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | Enemy Research Rate Multiplier | Map | 1 | Multiplies enemy research speed, from 0.01 to 100. The engine can limit high values |
+| Enemy limit for repeatable technologies | Map | 5 | How many levels of each repeatable technology the enemy can research. Artillery range has its own limit. 0 means no limit. Levels it already has stay |
+| Enemy limit for artillery range | Map | 2 | How many levels of artillery range the enemy can research, counted over all range technologies. 0 means no limit. Levels it already has stay |
 | Hide messages about enemy research | Map | On | Hides the chat messages about enemy research |
 | Technologies the enemy can't research | Map | Empty | Internal technology names separated by commas. The enemy loses a listed technology it already has. Later technologies and standing buildings stay. Gun turrets, stone walls and what they require can't be blocked |
 | Disable Enemy Artillery | Startup | Off | Blocks the enemy's artillery research and new artillery turrets. Existing turrets stay |

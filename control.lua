@@ -1,11 +1,14 @@
 local item_cache = require("castra-cache")
+local research_limits = require("research-limits")
 local base_gen = require("base-generator")
+local base_expansion = require("base-expansion")
 local base_upgrades = require("base-upgrades")
 local castra_storage = require("castra-storage")
 local krastorio_buildings = require("krastorio-buildings")
 
 script.on_init(function()
     castra_storage.ensure()
+    base_expansion.init_counters()
 end)
 
 remote.add_interface("castra-prime", {
@@ -60,7 +63,9 @@ script.on_event(defines.events.on_chunk_generated, function(event)
         local resources = surface.find_entities_filtered { type = "resource", area = event.area }
         local distance_from_center = math.sqrt(event.area.left_top.x ^ 2 + event.area.left_top.y ^ 2)
         if (#resources > 0 or math.random() < 0.04 * math.log(distance_from_center / 40, 5)) and distance_from_center > 200 then
-            base_gen.create_enemy_base(event.area)
+            if base_gen.create_enemy_base(event.area) then
+                base_expansion.count_map_collector()
+            end
         end
 
         -- Remove decorations on light-oil-ocean-deep tiles and nuclear-ground
@@ -151,16 +156,6 @@ local function on_data_collector_item_spawned(event)
     event.entity.destroy()
 end
 
-local function find_nearby_data_collector(position, range)
-    local dataCollectors = storage.castra.dataCollectors or {}
-    for _, dataCollector in pairs(dataCollectors) do
-        if dataCollector.valid and math.sqrt((dataCollector.position.x - position.x) ^ 2 + (dataCollector.position.y - position.y) ^ 2) < range then
-            return dataCollector
-        end
-    end
-    return nil
-end
-
 ---@param surface LuaSurface
 local function tank_distraction(surface)
     -- Distracted by any entity, tanks would shoot rails and belts on their way. by_enemy makes them attack on peaceful maps too
@@ -194,30 +189,22 @@ local function give_tank_random_command(tank, selection)
     end
 
     local randSelection = selection or math.random()
-    if randSelection < 0.80 then
+    if randSelection < 0.80 or tank.surface.peaceful_mode then
         -- Wander
         tank.commandable.set_command(wander_command(tank.surface))
         return
     elseif randSelection < 0.85 then
         -- Expansion
-        -- Check if there are any nearby data collectors
-        local dataCollector = find_nearby_data_collector(tank.position, 32)
-        if not dataCollector then
-            local area = { left_top = { x = tank.position.x - 15, y = tank.position.y - 15 }, right_bottom = { x = tank.position.x + 15, y = tank.position.y + 15 } }
-            base_gen.create_enemy_base(area)
-        end
+        base_expansion.try_tank_base(tank)
         -- Wander again
         tank.commandable.set_command(wander_command(tank.surface))
-    elseif tank.surface.peaceful_mode then
-        -- Peaceful mode: only wander. An order to go to a collector can fail, and a tank without an order attacks what is near
-        tank.commandable.set_command(wander_command(tank.surface))
-        return
     elseif randSelection < 0.95 then
         -- Pick a random data collector to go to from storage
         if storage.castra and storage.castra.dataCollectors and #storage.castra.dataCollectors > 0 then
             local dataCollector = storage.castra.dataCollectors[math.random(1, #storage.castra.dataCollectors)]
             if dataCollector.valid then
-                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, distraction = tank_distraction(tank.surface) }
+                -- The destination is inside the collector, so without a radius the order fails at once
+                tank.commandable.set_command { type = defines.command.go_to_location, destination = dataCollector.position, radius = 8, distraction = tank_distraction(tank.surface) }
                 return
             end
         end
@@ -269,14 +256,20 @@ local function on_tick_update_data_collectors(event)
 
         local tanks = surface.find_entities_filtered { name = "castra-enemy-tank", area = { { collector.position.x - 100, collector.position.y - 100 }, { collector.position.x + 100, collector.position.y + 100 } } }
         for _, tank in pairs(tanks) do
-            if tank.valid and tank.commandable and tank.commandable.command and tank.commandable.command.type == defines.command.wander then
-                -- Give attack command to either a military target or any player entity, or full random
-                if math.random() < 0.5 then
-                    give_tank_random_command(tank, 0.97)
-                elseif math.random() < 0.5 then
-                    give_tank_random_command(tank, 1)
-                else
-                    give_tank_random_command(tank, nil)
+            if tank.valid and tank.commandable and not tank.commandable.parent_group then
+                local command = tank.commandable.command
+                if command and command.type == defines.command.wander then
+                    -- Give attack command to either a military target or any player entity, or full random
+                    if math.random() < 0.5 then
+                        give_tank_random_command(tank, 0.97)
+                    elseif math.random() < 0.5 then
+                        give_tank_random_command(tank, 1)
+                    else
+                        give_tank_random_command(tank, nil)
+                    end
+                elseif not command or command.type == defines.command.compound then
+                    -- Some tanks stay in a compound command after an order and never move again
+                    give_tank_random_command(tank, math.random() < 0.89 and 0 or 0.9)
                 end
             end
         end
@@ -350,12 +343,12 @@ local function get_castra_research_speed()
     research_speed = research_speed * (1 + game.forces["enemy"].laboratory_productivity_bonus)
 
     -- Include a bonus based on speed module tier: 1 = 5%, 2 = 10%, 3 = 20%
-    if storage.castra.enemy.speed_module_tier then
+    if storage.castra.enemy.speed_module_tier and storage.castra.enemy.speed_module_tier > 0 then
         research_speed = research_speed * (1 + math.pow(2, storage.castra.enemy.speed_module_tier - 1) * 0.05)
     end
 
     -- Include a bonus based on productivity module tier: 1 = 2%, 2 = 4%, 3 = 8%
-    if storage.castra.enemy.productivity_module_tier then
+    if storage.castra.enemy.productivity_module_tier and storage.castra.enemy.productivity_module_tier > 0 then
         research_speed = research_speed * (1 + math.pow(2, storage.castra.enemy.productivity_module_tier - 1) * 0.02)
     end
 
@@ -402,6 +395,17 @@ local function technology_tag(technology)
     return "[technology=" .. technology.name .. ",level=" .. technology.level .. "]"
 end
 
+-- Marking a technology with several levels as researched would grant all of them at once
+---@param technology LuaTechnology
+local function complete_level(technology)
+    local max_level = technology.prototype.max_level
+    if max_level ~= 4294967295 and technology.level < max_level then
+        technology.level = technology.level + 1
+    else
+        technology.researched = true
+    end
+end
+
 --on_tick update enemy research progress based on the evolution on castra
 local function update_castra_research_progress(event)
     if event.tick % 3600 == 2759 then
@@ -409,14 +413,21 @@ local function update_castra_research_progress(event)
             return
         end
 
+        -- Bans can change the current technology, so they are applied before the limits are checked
+        item_cache.build_cache_if_needed()
+
         local enemy_force = game.forces["enemy"]
         if storage.castra.trigger_research then
             local pending_tech = enemy_force.technologies[storage.castra.trigger_research]
-            if not pending_tech or pending_tech.prototype.hidden or pending_tech.researched or not pending_tech.enabled then
+            if not pending_tech or pending_tech.prototype.hidden or pending_tech.researched or not pending_tech.enabled
+                or research_limits.is_limit_reached(pending_tech) then
                 storage.castra.trigger_research = nil
             end
         end
         enemy_force.enable_research()
+        while enemy_force.current_research and research_limits.is_limit_reached(enemy_force.current_research) do
+            enemy_force.cancel_current_research()
+        end
         local research_speed = get_castra_research_speed()
         -- Update Research progress based on the current research units count
         local current_research_units = 0
@@ -435,7 +446,7 @@ local function update_castra_research_progress(event)
                 if not settings.global["castra-prime-hide-research-msg"].value then
                     game.forces["player"].print { "castra-message.research-completed", technology_tag(enemy_force.current_research) }
                 end
-                    enemy_force.current_research.researched = true
+                complete_level(enemy_force.current_research)
                 -- Infinite techs will not be cleared so we need to manually clear the progress
                 if enemy_force.current_research then
                     enemy_force.research_progress = 0
@@ -485,7 +496,7 @@ local function update_castra_research_progress(event)
                         end
                     end
 
-                    if allPrereqs and allSciencePacks then
+                    if allPrereqs and allSciencePacks and not research_limits.is_limit_reached(research) then
                         table.insert(valid, research)
                     end
                 end
@@ -550,7 +561,10 @@ local function update_castra_research_progress(event)
                     if not settings.global["castra-prime-hide-research-msg"].value then
                         game.forces["player"].print { "castra-message.research-completed", technology_tag(nextResearch) }
                     end
-                    nextResearch.researched = true
+                    complete_level(nextResearch)
+                    if not nextResearch.researched then
+                        nextResearch.saved_progress = 0
+                    end
                     item_cache.update_castra_enemy_data()
                     storage.castra.trigger_research = nil
                 else
@@ -890,29 +904,30 @@ local function randomly_upgrade_base(event)
         if not item_cache.castra_exists() then
             return
         end
-        local possible = get_available_upgrades()
-        if #possible == 0 then
-            return
-        end
-
         local surface = game.surfaces["castra"]
         local dataCollectors = storage.castra.dataCollectors or {}
 
         if #dataCollectors > 0 then
             local dataCollector = dataCollectors[math.random(1, #dataCollectors)]
             if dataCollector.valid then
-                local upgrade_type = possible[math.random(1, #possible)]
+                local city_created = base_expansion.try_city(dataCollector)
                 local position = dataCollector.position
-                upgrade_type(dataCollector)
-                -- data collector is no longer valid, its quality was upgraded and we need to find a new one at its position
-                if not dataCollector.valid then
-                    dataCollectors = surface.find_entities_filtered { name = "data-collector", force = "enemy", position = position }
-                    -- Find the first valid collector
-                    dataCollector = nil
-                    for _, collector in pairs(dataCollectors) do
-                        if collector.valid then
-                            dataCollector = collector
-                            break
+                if not city_created then
+                    local possible = get_available_upgrades()
+                    if #possible > 0 then
+                        local upgrade_type = possible[math.random(1, #possible)]
+                        upgrade_type(dataCollector)
+                        -- data collector is no longer valid, its quality was upgraded and we need to find a new one at its position
+                        if not dataCollector.valid then
+                            dataCollectors = surface.find_entities_filtered { name = "data-collector", force = "enemy", position = position }
+                            -- Find the first valid collector
+                            dataCollector = nil
+                            for _, collector in pairs(dataCollectors) do
+                                if collector.valid then
+                                    dataCollector = collector
+                                    break
+                                end
+                            end
                         end
                     end
                 end
@@ -990,6 +1005,7 @@ end
 
 script.on_configuration_changed(function()
     castra_storage.ensure()
+    base_expansion.init_counters()
 
     -- The cached enemy data can name items that a mod or a startup setting has removed, such as Krastorio 2's rifle
     -- magazines after its realistic weapons are turned off

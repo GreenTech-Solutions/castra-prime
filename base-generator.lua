@@ -71,7 +71,8 @@ local WALL_EXCLUDED_ENTITY_TYPES = {
 }
 
 ---@param chunk_area BoundingBox
-local function build_enemy_wall(chunk_area)
+---@param margin uint?
+local function build_enemy_wall(chunk_area, margin)
     item_cache.build_cache_if_needed()
     local wall_type = storage.castra.enemy.wall_tier or nil
     if not wall_type then
@@ -81,7 +82,8 @@ local function build_enemy_wall(chunk_area)
     -- Find and enemy force entities in a 15x15 range
     local surface = game.surfaces["castra"]
     local enemy_force = game.forces["enemy"]
-    local entities = surface.find_entities_filtered { force = enemy_force, area = { { chunk_area.left_top.x - 15, chunk_area.left_top.y - 15 }, { chunk_area.right_bottom.x + 15, chunk_area.right_bottom.y + 15 } } }
+    local wall_margin = margin or 15
+    local entities = surface.find_entities_filtered { force = enemy_force, area = { { chunk_area.left_top.x - wall_margin, chunk_area.left_top.y - wall_margin }, { chunk_area.right_bottom.x + wall_margin, chunk_area.right_bottom.y + wall_margin } } }
     -- Only buildings shape the wall: units, robots, mines and ghosts would stretch it
     for i = #entities, 1, -1 do
         if not entities[i].valid or entities[i].type == "wall" or WALL_EXCLUDED_ENTITY_TYPES[entities[i].type] then
@@ -399,7 +401,8 @@ end
 ---@param data_collector_pos MapPosition
 ---@param type string?
 ---@param max_count uint?
-local function place_turrets(data_collector_pos, type, max_count)
+---@param limit_kinds boolean?
+local function place_turrets(data_collector_pos, type, max_count, limit_kinds)
     local turret_types
     if not type then
         -- Select a random turret type from the available turrets
@@ -414,6 +417,21 @@ local function place_turrets(data_collector_pos, type, max_count)
         -- Remove power-based turrets if solar panels are not researched
         elseif not storage.castra.enemy.solar_panel and (turret_types[i] == "laser-turret" or turret_types[i] == "railgun-turret" or turret_types[i] == "tesla-turret") then
             table.remove(turret_types, i)
+        end
+    end
+
+    if limit_kinds then
+        local surface = game.surfaces["castra"]
+        local area = {
+            { data_collector_pos.x - config.BASE_CHECK_RADIUS, data_collector_pos.y - config.BASE_CHECK_RADIUS },
+            { data_collector_pos.x + config.BASE_CHECK_RADIUS, data_collector_pos.y + config.BASE_CHECK_RADIUS }
+        }
+        for i = #turret_types, 1, -1 do
+            local turret_name = get_enemy_variant(turret_types[i])
+            local present = surface.count_entities_filtered { area = area, name = turret_name, force = "enemy" }
+            if present >= config.MAX_TURRETS_PER_KIND then
+                table.remove(turret_types, i)
+            end
         end
     end
 
@@ -434,7 +452,19 @@ local function place_turrets(data_collector_pos, type, max_count)
     local flamethrower_orients = { defines.direction.east, defines.direction.north, defines.direction.west, defines.direction.south }
 
     -- Place a random number of turrets around the data-collector
-    for _ = 1, math.min(math.random(1, 6), max_count or 6) do
+    local turret_limit = max_count or 6
+    if limit_kinds then
+        local present = game.surfaces["castra"].count_entities_filtered {
+            area = {
+                { data_collector_pos.x - config.BASE_CHECK_RADIUS, data_collector_pos.y - config.BASE_CHECK_RADIUS },
+                { data_collector_pos.x + config.BASE_CHECK_RADIUS, data_collector_pos.y + config.BASE_CHECK_RADIUS }
+            },
+            name = get_enemy_variant(turret_type),
+            force = "enemy"
+        }
+        turret_limit = math.min(turret_limit, config.MAX_TURRETS_PER_KIND - present)
+    end
+    for _ = 1, math.min(math.random(1, 6), turret_limit) do
         local turret_pos = game.surfaces["castra"].find_non_colliding_position(get_enemy_variant(turret_type),
             { data_collector_pos.x + math.random(-8, 8), data_collector_pos.y + math.random(-8, 8) }, 8, 0.5, true)
         if turret_pos then
@@ -469,7 +499,27 @@ local function place_turrets(data_collector_pos, type, max_count)
     return powered_turrets
 end
 
-local function place_land_mines(data_collector_pos)
+---@param surface LuaSurface
+---@param position MapPosition
+---@param radius uint
+local function has_player_presence(surface, position, radius)
+    local filter = { position = position, radius = radius, force = "player", limit = 1 }
+    if surface.count_entities_filtered(filter) == 0 then
+        return false
+    end
+
+    for _, entity in pairs(surface.find_entities_filtered { position = position, radius = radius, force = "player" }) do
+        if entity.valid and (entity.type == "character" or entity.type == "entity-ghost" or entity.type == "tile-ghost"
+            or (entity.prototype.is_building and not config.contains_value(config.COLLECTOR_NAMES, entity.name))) then
+            return true
+        end
+    end
+    return false
+end
+
+---@param data_collector_pos MapPosition
+---@param avoid_player boolean?
+local function place_land_mines(data_collector_pos, avoid_player)
     item_cache.build_cache_if_needed()
     if not storage.castra.enemy.land_mine then
         return
@@ -483,12 +533,16 @@ local function place_land_mines(data_collector_pos)
         local land_mine_pos = surface.find_non_colliding_position("land-mine",
             { data_collector_pos.x + math.random(-20, 20), data_collector_pos.y + math.random(-20, 20) }, 8, 0.5, true)
         if land_mine_pos then
-            surface.create_entity { name = "land-mine", position = land_mine_pos, force = enemy_force, quality = select_random_quality(), raise_built = true }
+            if not avoid_player or not has_player_presence(surface, land_mine_pos, config.NEW_BASE_MINE_PLAYER_DISTANCE) then
+                surface.create_entity { name = "land-mine", position = land_mine_pos, force = enemy_force, quality = select_random_quality(), raise_built = true }
+            end
         end
     end
 end
 
-local function create_enemy_base(chunk_area)
+---@param chunk_area BoundingBox
+---@param base_position MapPosition?
+local function create_enemy_base(chunk_area, base_position)
     item_cache.build_cache_if_needed()
 
     -- Check if there are any enemy force roboports in 45x45 range
@@ -497,20 +551,23 @@ local function create_enemy_base(chunk_area)
 
 
     -- Find a random valid position in the chunk
-    local dataPos = surface.find_non_colliding_position("data-collector",
+    local dataPos = base_position or surface.find_non_colliding_position("data-collector",
         { math.random(chunk_area.left_top.x, chunk_area.right_bottom.x), math.random(chunk_area.left_top.y,
             chunk_area.right_bottom.y) }, 16, 0.5, true)
     if not dataPos then
-        return
+        return nil
     end
 
     -- Place the data collector
-    surface.create_entity { name = "data-collector", position = dataPos, force = enemy_force, quality = select_random_quality(), raise_built = true }
+    local data_collector = surface.create_entity { name = "data-collector", position = dataPos, force = enemy_force, quality = select_random_quality(), raise_built = true }
+    if not data_collector then
+        return nil
+    end
     local powered_entities = {}
 
     -- Place turrets
     if math.random() < 0.95 then
-        local powered_turrets = place_turrets(dataPos, nil)
+        local powered_turrets = place_turrets(dataPos, nil, nil, base_position ~= nil)
         if powered_turrets then
             for _, turret in pairs(powered_turrets) do
                 table.insert(powered_entities, turret)
@@ -532,12 +589,14 @@ local function create_enemy_base(chunk_area)
     end
 
     if math.random() < 0.5 then
-        build_enemy_wall(chunk_area)
+        build_enemy_wall(chunk_area, base_position and config.NEW_BASE_WALL_MARGIN or nil)
     end
 
     if math.random() < 0.4 then
-        place_land_mines(dataPos)
+        place_land_mines(dataPos, base_position ~= nil)
     end
+
+    return data_collector
 end
 
 return {
@@ -554,4 +613,5 @@ return {
     select_random_quality = select_random_quality,
     get_enemy_variant = get_enemy_variant,
     select_random_quality_max = select_random_quality_max,
+    has_player_presence = has_player_presence,
 }
