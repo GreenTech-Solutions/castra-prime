@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.15.1
+Date: 2026-12-25
+  Locale:
+    - Corrected names and descriptions in the Russian translation
+    - The descriptions of "Buffed Forge" and the combat roboport state their quality effects correctly
+    - The description of "Reduce enemy base toughness by 50%" names the resistances it lowers
+    - Outdated German, French and Chinese texts are replaced with the English ones
+---------------------------------------------------------------------------------------------------
 Version: 0.15.0
 Date: 2026-12-24
   Features:
