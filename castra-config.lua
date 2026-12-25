@@ -31,6 +31,8 @@ return {
     TURRET_FILL_RADIUS = 20,
     -- Most turrets of one kind within BASE_CHECK_RADIUS of a data collector that upgrades add up to
     MAX_TURRETS_PER_KIND = 6,
+    -- Random spots tried for the pole that a base's solar panels stand around
+    SOLAR_POLE_TRIES = 5,
     -- Maximum share of map-generated collectors that can be added as new bases
     NEW_BASE_SHARE = 0.3,
     CITY_MIN_EVOLUTION = 0.4,
