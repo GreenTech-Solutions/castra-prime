@@ -76,3 +76,5 @@ Checks and releases run through [factorio-mod-tools](https://github.com/GreenTec
 - [Gencris](https://mods.factorio.com/user/Gencris) for the higher resolution technology and item icons
 - Google Material Design for the enemy research shortcut icon (Apache License 2.0)
 - Fr-dae (French), rlcyyg1108 (Chinese), neuro1984 (Russian) and Schlumpf8 (German) for translations
+
+English and Russian are maintained by me. The other translations were made by players and may be incomplete.
