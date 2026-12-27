@@ -76,6 +76,7 @@ local function add_turrets(data_collector)
 
     local powered = base_gen.place_turrets(data_collector.position, turret_type, config.MAX_TURRETS_PER_KIND - present)
     base_gen.place_power_poles(powered)
+    base_gen.remove_unpowered(powered)
 end
 
 local function fill_turrets(data_collector)
@@ -169,8 +170,9 @@ local function add_roboport(data_collector)
     end
 
     local area = get_search_area(data_collector)
-    base_gen.place_roboport(area, data_collector.position)
+    local roboport = base_gen.place_roboport(area, data_collector.position)
     base_gen.place_power_poles(find_missing_powered_entities(data_collector))
+    base_gen.remove_unpowered({ roboport })
 end
 
 local function upgrade_quality(data_collector)

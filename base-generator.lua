@@ -1,7 +1,7 @@
 -- Handles spawning of new enemy bases and placement of individual base components on Castra.
 --
 -- Entry point: create_enemy_base(chunk_area), called from control.lua on_chunk_generated.
--- Orchestrates a full base spawn: data collector, turrets, solar/roboport/power poles,
+-- Orchestrates a full base spawn: data collector, solar panels, turrets, roboport, power poles,
 -- walls (50% chance), and land mines (40% chance).
 --
 -- Individual placement functions (place_turrets, place_solar, place_roboport, etc.) are also
@@ -206,9 +206,15 @@ local function place_solar(chunk_area)
     end
     local enemy_power_type = "castra-enemy-" .. power_type
 
-    local pole_pos = surface.find_non_colliding_position(enemy_power_type,
-        { math.random(chunk_area.left_top.x, chunk_area.right_bottom.x), math.random(chunk_area.left_top.y,
-            chunk_area.right_bottom.y) }, 8, 0.5, true)
+    local pole_pos
+    for _ = 1, config.SOLAR_POLE_TRIES do
+        pole_pos = surface.find_non_colliding_position(enemy_power_type,
+            { math.random(chunk_area.left_top.x, chunk_area.right_bottom.x), math.random(chunk_area.left_top.y,
+                chunk_area.right_bottom.y) }, 8, 0.5, true)
+        if pole_pos then
+            break
+        end
+    end
 
     if pole_pos then
         local power_pole = surface.create_entity { name = enemy_power_type, position = pole_pos, force = enemy_force, quality = select_random_quality(), raise_built = true }
@@ -336,6 +342,17 @@ local function place_power_poles(powered_entities)
     end
 end
 
+-- Removes the given entities that place_power_poles could not connect to power.
+-- Pass only entities placed by the same call, so older buildings stay as they are.
+---@param entities LuaEntity[]?
+local function remove_unpowered(entities)
+    for _, entity in pairs(entities or {}) do
+        if entity.valid and not entity.is_connected_to_electric_network() then
+            entity.destroy({ raise_destroy = true })
+        end
+    end
+end
+
 ---@param turret_type string
 ---@param ammo string
 local function get_ammo_count(turret_type, ammo)
@@ -402,7 +419,8 @@ end
 ---@param type string?
 ---@param max_count uint?
 ---@param limit_kinds boolean?
-local function place_turrets(data_collector_pos, type, max_count, limit_kinds)
+---@param no_power boolean?
+local function place_turrets(data_collector_pos, type, max_count, limit_kinds, no_power)
     local turret_types
     if not type then
         -- Select a random turret type from the available turrets
@@ -414,8 +432,8 @@ local function place_turrets(data_collector_pos, type, max_count, limit_kinds)
     for i = #turret_types, 1, -1 do
         if not storage.castra.enemy[hyphen_to_underscore(turret_types[i])] or not get_corresponding_ammo(turret_types[i]) then
             table.remove(turret_types, i)
-        -- Remove power-based turrets if solar panels are not researched
-        elseif not storage.castra.enemy.solar_panel and (turret_types[i] == "laser-turret" or turret_types[i] == "railgun-turret" or turret_types[i] == "tesla-turret") then
+        -- Remove power-based turrets if there is nothing to power them
+        elseif (no_power or not storage.castra.enemy.solar_panel) and (turret_types[i] == "laser-turret" or turret_types[i] == "railgun-turret" or turret_types[i] == "tesla-turret") then
             table.remove(turret_types, i)
         end
     end
@@ -565,9 +583,12 @@ local function create_enemy_base(chunk_area, base_position)
     end
     local powered_entities = {}
 
+    -- Place the power source first, it needs the room and decides which turrets fit
+    local power_source = place_solar(chunk_area)
+
     -- Place turrets
     if math.random() < 0.95 then
-        local powered_turrets = place_turrets(dataPos, nil, nil, base_position ~= nil)
+        local powered_turrets = place_turrets(dataPos, nil, nil, base_position ~= nil, not power_source)
         if powered_turrets then
             for _, turret in pairs(powered_turrets) do
                 table.insert(powered_entities, turret)
@@ -575,17 +596,13 @@ local function create_enemy_base(chunk_area, base_position)
         end
     end
 
-    -- Place power based on if solar panels are available
-    if storage.castra.enemy.solar_panel then
-        local power_source = place_solar(chunk_area)
-
-        if power_source then
-            local roboport = place_roboport(chunk_area, dataPos)
-            if roboport then
-                table.insert(powered_entities, roboport)
-            end
-            place_power_poles(powered_entities)
+    if power_source then
+        local roboport = place_roboport(chunk_area, dataPos)
+        if roboport then
+            table.insert(powered_entities, roboport)
         end
+        place_power_poles(powered_entities)
+        remove_unpowered(powered_entities)
     end
 
     if math.random() < 0.5 then
@@ -609,6 +626,7 @@ return {
     place_solar = place_solar,
     place_roboport = place_roboport,
     place_power_poles = place_power_poles,
+    remove_unpowered = remove_unpowered,
     get_corresponding_ammo = get_corresponding_ammo,
     select_random_quality = select_random_quality,
     get_enemy_variant = get_enemy_variant,
