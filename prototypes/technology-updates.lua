@@ -85,7 +85,9 @@ end
 
 -- Move follower-robot-count to battlefield-science-pack
 if settings.startup["castra-prime-gates-progression"].value and data.raw["technology"]["follower-robot-count-1"] then
-    table.insert(data.raw["technology"]["follower-robot-count-1"].prerequisites, "battlefield-science-pack")
+    local tech = data.raw["technology"]["follower-robot-count-1"]
+    tech.prerequisites = tech.prerequisites or {}
+    table.insert(tech.prerequisites, "battlefield-science-pack")
 end
 for _, tech in pairs(data.raw["technology"]) do
     if settings.startup["castra-prime-gates-progression"].value and string.find(tech.name, "follower%-robot%-count") then
@@ -116,9 +118,9 @@ for _, tech in pairs(data.raw["technology"]) do
             end
         end
 
-        if tech.unit.count_formula then
-            tech.unit.count_formula = tech.unit.count_formula .. "*2"
-        else
+        if tech.unit and tech.unit.count_formula then
+            tech.unit.count_formula = "(" .. tech.unit.count_formula .. ")*2"
+        elseif tech.unit and tech.unit.count then
             tech.unit.count = tech.unit.count * 2
         end
     end

@@ -214,7 +214,7 @@ local function give_tank_random_command(tank, selection)
     elseif randSelection < 0.99 then
         -- Find a player military entity nearby
         local playerForce = game.forces["player"]
-        local entities = tank.surface.find_entities_filtered { force = playerForce, area = { { tank.position.x - 100, tank.position.y - 100 }, { tank.position.x + 100, tank.position.y + 100 } } }
+        local entities = tank.surface.find_entities_filtered { force = playerForce, area = { { tank.position.x - 100, tank.position.y - 100 }, { tank.position.x + 100, tank.position.y + 100 } }, is_military_target = true, limit = 1 }
         for _, entity in pairs(entities) do
             if entity.valid and entity.is_military_target then
                 tank.commandable.set_command { type = defines.command.attack_area, destination = entity.position, radius = 8, distraction = tank_distraction(tank.surface) }

@@ -14,6 +14,22 @@ if mods["modules-t4"] then
     end
 end
 
+-- A mod that rebuilds all recycling recipes in data-final-fixes, like Krastorio 2, has already picked the battery up
+---@param recipe_name string
+---@param amount integer
+local function return_lithium_batteries(recipe_name, amount)
+    local recipe = data.raw["recipe"][recipe_name]
+    if not recipe or not recipe.results then
+        return
+    end
+    for _, result in ipairs(recipe.results) do
+        if result.name == "lithium-battery" then
+            return
+        end
+    end
+    table.insert(recipe.results, { type = "item", name = "lithium-battery", amount = amount })
+end
+
 -- railgun and railgun-turret: we added lithium-battery when gates-progression is ON
 if settings.startup["castra-prime-gates-progression"].value then
     -- battery-mk3-equipment: we replaced supercapacitor with lithium-battery in the recipe when gates-progression is ON
@@ -27,15 +43,8 @@ if settings.startup["castra-prime-gates-progression"].value then
         end
     end
 
-    local railgun_recycling = data.raw["recipe"]["railgun-recycling"]
-    if railgun_recycling and railgun_recycling.results then
-        table.insert(railgun_recycling.results, {type="item", name="lithium-battery", amount=1}) -- 25% of 5
-    end
-
-    local turret_recycling = data.raw["recipe"]["railgun-turret-recycling"]
-    if turret_recycling and turret_recycling.results then
-        table.insert(turret_recycling.results, {type="item", name="lithium-battery", amount=5}) -- 25% of 20
-    end
+    return_lithium_batteries("railgun-recycling", 1) -- 25% of 5
+    return_lithium_batteries("railgun-turret-recycling", 5) -- 25% of 20
 end
 
 if settings.startup["castra-prime-extend-data-spoilage"].value then
