@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.15.2
+Date: 2026-12-27
+  Balancing:
+    - Enemy bases on Castra get solar panels more often
+  Bugfixes:
+    - Fixed new enemy electric turrets and roboports on Castra having no power
+---------------------------------------------------------------------------------------------------
 Version: 0.15.1
 Date: 2026-12-25
   Locale:
